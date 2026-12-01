@@ -1,0 +1,4 @@
+# Keep the StarUML model and the exported diagrams byte-for-byte (no line-ending conversion)
+*.mdj -text
+*.pdf binary
+*.png binary
