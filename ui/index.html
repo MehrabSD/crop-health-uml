@@ -1,0 +1,1842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CropHealth: Early Warning and Advisory System</title>
+<meta name="description" content="Clickable prototype of a crop disease and pest early-warning and advisory system: photo diagnosis, IPM advice in local languages, expert review, risk forecasts and a hotspot dashboard.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%2317663a'/%3E%3Cpath d='M8 23c0-8 6-14 16-14 0 9-6 14-14 14' fill='%23dcefe2'/%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: light;
+    --leaf-9: #0f3d24;
+    --leaf-7: #17663a;
+    --leaf-6: #1e7d47;
+    --leaf-1: #dcefe2;
+    --leaf-0: #f1f7f2;
+    --ink: #1c2420;
+    --muted: #56645b;
+    --line: #d5ded8;
+    --field: #b6c4ba;
+    --page: #eef2ef;
+    --panel: #ffffff;
+    --high: #b42318; --high-bg: #fde8e7;
+    --med: #9a5207;  --med-bg: #fdf0da;
+    --low: #1e7d47;  --low-bg: #e1f2e6;
+    --info: #1d4ed8; --info-bg: #e3eafd;
+    --focus: #e8a317;
+    --r-s: 6px; --r-m: 10px;
+    --font-ui: "Segoe UI", "Nirmala UI", Tunga, Mangal, system-ui, -apple-system, Roboto, "Noto Sans", "Noto Sans Kannada", "Noto Sans Devanagari", sans-serif;
+    --font-display: Bahnschrift, "DIN Alternate", "Segoe UI", "Nirmala UI", system-ui, sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font-ui); font-size: 15px; line-height: 1.5; color: var(--ink); background: var(--page); }
+  h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 600; line-height: 1.2; margin: 0; }
+  p { margin: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .ic { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+
+  /* ---------- top bar ---------- */
+  .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 10px 24px; background: var(--leaf-9); color: #fff; }
+  .brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+  .brand b { display: block; font-family: var(--font-display); font-size: 20px; font-weight: 600; }
+  .brand small { display: block; font-size: 12.5px; opacity: .85; }
+  .session { margin-left: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+  .session .who { text-align: right; line-height: 1.25; }
+  .session .who small { display: block; opacity: .8; }
+  .session select, .session button { width: auto; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.35); color: #fff; border-radius: var(--r-s); padding: 6px 10px; cursor: pointer; }
+  .session select option { color: var(--ink); }
+  main { max-width: 1240px; margin: 0 auto; padding: 24px; }
+
+  /* ---------- shared controls ---------- */
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-m); padding: 18px; }
+  .field { display: grid; gap: 5px; font-size: 14px; font-weight: 600; }
+  .field .err { color: var(--high); font-weight: 400; font-size: 13px; }
+  input, select, textarea { width: 100%; border: 1px solid var(--field); border-radius: var(--r-s); padding: 9px 11px; background: #fff; font-weight: 400; }
+  input[aria-invalid="true"] { border-color: var(--high); }
+  textarea { min-height: 70px; resize: vertical; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; border-radius: var(--r-s); border: 1px solid transparent; font-weight: 600; cursor: pointer; text-decoration: none; line-height: 1.2; }
+  .btn.primary { background: var(--leaf-7); color: #fff; }
+  .btn.primary:hover { background: var(--leaf-9); }
+  .btn.secondary { background: #fff; color: var(--leaf-7); border-color: var(--leaf-7); }
+  .btn.secondary:hover { background: var(--leaf-0); }
+  .btn.warn { background: var(--med); color: #fff; }
+  .btn.small { padding: 6px 11px; font-size: 13.5px; }
+  .btn.block { width: 100%; }
+  .btn[disabled] { opacity: .45; cursor: not-allowed; }
+  .link { background: none; border: 0; padding: 0; color: var(--leaf-7); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; white-space: nowrap; }
+  td.nowrap { white-space: nowrap; }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .row.between { justify-content: space-between; }
+  .stack { display: grid; gap: 12px; }
+  .hint { font-size: 13px; color: var(--muted); }
+  .chip { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+  .chip.high { background: var(--high-bg); color: var(--high); }
+  .chip.medium { background: var(--med-bg); color: var(--med); }
+  .chip.low { background: var(--low-bg); color: var(--low); }
+  .chip.info { background: var(--info-bg); color: var(--info); }
+  .chip.plain { background: #edf0ee; color: var(--muted); }
+  dl.facts { margin: 0; display: grid; gap: 6px; }
+  dl.facts div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dashed var(--line); padding-bottom: 5px; }
+  dl.facts div:last-child { border-bottom: 0; padding-bottom: 0; }
+  dl.facts dt { color: var(--muted); }
+  dl.facts dd { margin: 0; text-align: right; font-weight: 600; }
+
+  /* ---------- login ---------- */
+  .login { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(300px, .9fr); gap: 48px; align-items: start; padding-top: 16px; }
+  .display { font-size: clamp(30px, 4.2vw, 46px); color: var(--leaf-9); max-width: 17ch; letter-spacing: -.01em; }
+  .lead { font-size: 17px; max-width: 60ch; margin-top: 16px; }
+  .intro h2 { font-size: 19px; margin-top: 28px; }
+  .feature-list { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 12px; max-width: 62ch; }
+  .feature-list li { display: flex; gap: 12px; align-items: flex-start; }
+  .feature-list .ic { color: var(--leaf-7); margin-top: 2px; }
+  .login-card { display: grid; gap: 14px; position: sticky; top: 90px; }
+  .login-card h2 { font-size: 24px; }
+  .demo-note { margin-top: 28px; max-width: 60ch; font-size: 13.5px; color: var(--muted); border-left: 3px solid var(--field); padding-left: 12px; }
+
+  /* ---------- mobile app frame ---------- */
+  .mobile-wrap { display: flex; gap: 44px; justify-content: center; align-items: flex-start; }
+  .phone { width: 390px; height: min(780px, calc(100vh - 110px)); min-height: 560px; border: 12px solid #1d2420; border-radius: 40px; background: var(--page); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 30px 50px -30px rgba(15,61,36,.55); }
+  .phone-status { display: flex; justify-content: space-between; padding: 5px 20px; font-size: 12px; background: var(--leaf-9); color: #fff; }
+  .appbar { display: flex; align-items: center; gap: 6px; min-height: 56px; padding: 10px 14px; background: var(--leaf-7); color: #fff; }
+  .appbar h2 { font-size: 19px; flex: 1; }
+  .icon-btn { display: inline-flex; padding: 6px; border: 0; border-radius: var(--r-s); background: transparent; color: inherit; cursor: pointer; }
+  .phone-body { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+  .phone-body > * { flex-shrink: 0; }
+  .tabbar { display: flex; background: #fff; border-top: 1px solid var(--line); }
+  .tabbar button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px 9px; border: 0; background: none; font-size: 11.5px; color: var(--muted); cursor: pointer; }
+  .tabbar button.on { color: var(--leaf-7); font-weight: 700; }
+  .side-note { max-width: 330px; padding-top: 30px; display: grid; gap: 10px; }
+  .side-note h3 { font-size: 22px; color: var(--leaf-9); }
+  .side-note .uc { font-size: 13px; color: var(--muted); }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: var(--r-m); padding: 14px; }
+  .card h3 { font-size: 16px; margin-bottom: 8px; }
+
+  /* farmer home */
+  .alert-banner { display: grid; gap: 4px; width: 100%; text-align: left; background: #fff; border: 1px solid var(--line); border-left: 5px solid var(--high); border-radius: var(--r-m); padding: 12px 14px; cursor: pointer; }
+  .alert-banner strong { font-size: 15.5px; }
+  .big-action { display: flex; gap: 14px; align-items: center; width: 100%; padding: 18px 16px; border: 0; border-radius: var(--r-m); background: var(--leaf-7); color: #fff; text-align: left; cursor: pointer; }
+  .big-action .ic { width: 34px; height: 34px; stroke-width: 1.7; }
+  .big-action strong { display: block; font-size: 18px; font-family: var(--font-display); }
+  .big-action span span { font-size: 13.5px; opacity: .9; }
+  .menu-rows { display: grid; background: #fff; border: 1px solid var(--line); border-radius: var(--r-m); overflow: hidden; }
+  .menu-rows button { display: flex; align-items: center; gap: 12px; padding: 13px 14px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; cursor: pointer; }
+  .menu-rows button:last-child { border-bottom: 0; }
+  .menu-rows .ic { color: var(--leaf-7); }
+  .menu-rows .grow { flex: 1; font-weight: 600; }
+
+  /* diagnose */
+  .photo-box { position: relative; aspect-ratio: 4 / 3; background: #26332b; border-radius: var(--r-m); overflow: hidden; display: flex; align-items: center; justify-content: center; color: #cad6ce; text-align: center; }
+  .photo-box img, .photo-box svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photo-box .empty { display: grid; gap: 6px; justify-items: center; padding: 20px; font-size: 14px; }
+  .photo-box .empty .ic { width: 36px; height: 36px; }
+  .gps-tag { position: absolute; left: 8px; bottom: 8px; display: flex; align-items: center; gap: 4px; background: rgba(0,0,0,.62); color: #fff; font-size: 12px; padding: 3px 9px; border-radius: 999px; }
+  .gps-tag .ic { width: 14px; height: 14px; }
+  .file-btn { position: relative; overflow: hidden; }
+  .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .file-btn:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .samples { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .sample { display: grid; padding: 0; border: 2px solid var(--line); border-radius: var(--r-s); background: #fff; overflow: hidden; cursor: pointer; font-size: 12px; text-align: left; }
+  .sample svg { width: 100%; height: 58px; display: block; }
+  .sample span { padding: 4px 6px; }
+  .sample.on { border-color: var(--leaf-7); box-shadow: 0 0 0 2px var(--leaf-1); }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  .steps li { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+  .steps li.done { color: var(--ink); }
+  .steps li.now { color: var(--ink); font-weight: 600; }
+  .steps .mark { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--field); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .steps li.done .mark { background: var(--leaf-7); border-color: var(--leaf-7); color: #fff; }
+  .steps li.done .mark .ic { width: 14px; height: 14px; stroke-width: 3; }
+  .steps li.now .mark { border-color: var(--leaf-7); border-right-color: transparent; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .result { display: grid; gap: 12px; }
+  .result-head { display: flex; gap: 14px; align-items: center; }
+  .result-head h3 { font-size: 20px; margin: 0; }
+  .ring { flex: none; }
+  .ring text { font-family: var(--font-display); font-size: 17px; font-weight: 600; fill: var(--ink); }
+
+  /* cases + journey */
+  .case-list { display: grid; gap: 10px; }
+  .case-row { display: flex; gap: 12px; align-items: center; width: 100%; padding: 10px; background: #fff; border: 1px solid var(--line); border-radius: var(--r-m); text-align: left; cursor: pointer; }
+  .thumb { width: 58px; height: 46px; border-radius: var(--r-s); overflow: hidden; flex: none; background: #26332b; }
+  .thumb svg, .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .case-row .grow { flex: 1; min-width: 0; }
+  .case-row strong { display: block; }
+  .journey { list-style: none; margin: 0; padding: 0; }
+  .journey li { position: relative; display: grid; grid-template-columns: 22px 1fr; gap: 10px; padding-bottom: 14px; }
+  .journey li::before { content: ""; position: absolute; left: 10px; top: 20px; bottom: 0; width: 2px; background: var(--line); }
+  .journey li.done::before { background: var(--leaf-7); }
+  .journey li:last-child::before { display: none; }
+  .journey .dot { position: relative; z-index: 1; width: 14px; height: 14px; margin: 4px 0 0 4px; border-radius: 50%; border: 2px solid var(--leaf-7); background: var(--leaf-7); }
+  .journey li.now .dot { background: #fff; box-shadow: 0 0 0 4px var(--leaf-1); }
+  .journey li.todo .dot { border-color: var(--field); background: #fff; }
+  .journey li.todo strong { color: var(--muted); font-weight: 500; }
+  .journey li.st-rej .dot { border-color: var(--high); background: var(--high); }
+  .journey li.st-wait .dot { border-color: var(--med); background: var(--med); }
+  .journey li.now.st-rej .dot, .journey li.now.st-wait .dot { background: #fff; }
+  .journey strong { display: block; }
+  .journey span { font-size: 13px; color: var(--muted); }
+
+  /* advisory + alerts */
+  .lang-switch { display: inline-flex; padding: 3px; gap: 2px; background: #fff; border: 1px solid var(--line); border-radius: 999px; }
+  .lang-switch button { border: 0; background: none; padding: 5px 13px; border-radius: 999px; cursor: pointer; font-size: 14px; }
+  .lang-switch button.on { background: var(--leaf-7); color: #fff; font-weight: 600; }
+  .advisory { display: grid; gap: 14px; }
+  .advisory h3 { font-size: 21px; }
+  .advisory h4 { font-size: 15.5px; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+  .advisory .chem { background: #fffaf0; border: 1px solid #ecd3a4; border-radius: var(--r-m); padding: 12px; }
+  .advisory .safety { background: var(--med-bg); border-radius: var(--r-m); padding: 12px; }
+  .alert-item { display: grid; gap: 8px; background: #fff; border: 1px solid var(--line); border-left: 5px solid var(--field); border-radius: var(--r-s); padding: 12px 13px; }
+  .alert-item.high { border-left-color: var(--high); }
+  .alert-item.medium { border-left-color: var(--med); }
+  .alert-item.advisory, .alert-item.resolved { border-left-color: var(--low); }
+  .alert-item.review, .alert-item.lab { border-left-color: var(--med); }
+
+  /* ---------- web portal ---------- */
+  .portal { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }
+  .portal-nav { position: sticky; top: 90px; display: grid; gap: 3px; padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: var(--r-m); }
+  .portal-nav button { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; border-radius: var(--r-s); background: none; color: var(--muted); font-weight: 600; text-align: left; cursor: pointer; }
+  .portal-nav button.on { background: var(--leaf-1); color: var(--leaf-9); }
+  .portal-main { display: grid; gap: 18px; min-width: 0; }
+  .portal-head h2 { font-size: 27px; color: var(--leaf-9); }
+  .view-note { color: var(--muted); max-width: 80ch; margin-top: 6px; }
+  .uc-tag { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 999px; background: var(--leaf-1); color: var(--leaf-9); font-size: 12.5px; font-weight: 600; }
+  .split { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .kpi { background: #fff; border: 1px solid var(--line); border-radius: var(--r-m); padding: 12px 16px; }
+  .kpi b { display: block; font-family: var(--font-display); font-size: 30px; font-weight: 600; line-height: 1.15; }
+  .kpi span { font-size: 13.5px; color: var(--muted); }
+  .table-wrap { overflow-x: auto; background: #fff; border: 1px solid var(--line); border-radius: var(--r-m); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-weight: 600; color: var(--muted); background: #f6f8f6; padding: 9px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  tr.sel td { background: var(--leaf-0); }
+  .detail { display: grid; gap: 14px; }
+  .detail .photo-box { aspect-ratio: 16 / 10; }
+  .ai-bars { display: grid; gap: 8px; }
+  .bar-row { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: 14px; }
+  .bar { grid-column: 1 / -1; height: 8px; background: #e6ece8; border-radius: 4px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--leaf-6); border-radius: 4px; }
+  .bar i.amber { background: var(--med); }
+  .choice { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+  .choice input { width: auto; }
+  fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+  legend { font-weight: 600; font-size: 14px; margin-bottom: 4px; padding: 0; }
+  .map-wrap svg { width: 100%; height: auto; display: block; }
+  .map-label { font-family: var(--font-ui); font-size: 13px; fill: #3b4a40; text-anchor: middle; }
+  .dot-active { fill: var(--high); }
+  .dot-wait { fill: var(--med); }
+  .dot-done { fill: var(--low); }
+  .spot { fill: rgba(180,35,24,.12); stroke: var(--high); stroke-width: 1.6; stroke-dasharray: 5 4; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+  .empty-state { padding: 26px; text-align: center; color: var(--muted); background: #fff; border: 1px dashed var(--field); border-radius: var(--r-m); }
+  details.rules summary { cursor: pointer; font-weight: 600; }
+  details.rules ul { margin: 8px 0 0; padding-left: 20px; }
+  .progress { height: 10px; background: #e6ece8; border-radius: 5px; overflow: hidden; }
+  .progress i { display: block; height: 100%; width: 0; background: var(--leaf-6); transition: width .4s; }
+
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 50; max-width: min(560px, calc(100% - 32px)); padding: 11px 16px; border-radius: var(--r-s); background: var(--ink); color: #fff; box-shadow: 0 10px 30px -12px rgba(0,0,0,.5); opacity: 0; pointer-events: none; transition: opacity .2s; }
+  #toast.show { opacity: 1; }
+  .noscript { max-width: 600px; margin: 40px auto; padding: 16px; background: #fff; border: 1px solid var(--line); }
+
+  @media (max-width: 1100px) { .split { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 900px) {
+    .login { grid-template-columns: 1fr; gap: 28px; }
+    .login-card { position: static; }
+    .portal { grid-template-columns: 1fr; }
+    .portal-nav { position: static; display: flex; overflow-x: auto; }
+    .portal-nav button { white-space: nowrap; }
+    .mobile-wrap { flex-direction: column; align-items: center; gap: 20px; }
+    .side-note { max-width: 390px; padding-top: 0; }
+  }
+  @media (max-width: 520px) {
+    main { padding: 16px; }
+    .topbar { padding: 10px 16px; }
+    .brand small { display: none; }
+    .session .who { display: none; }
+    main.app-mobile { padding: 0; }
+    .phone { width: 100%; height: auto; min-height: calc(100vh - 60px); border: 0; border-radius: 0; box-shadow: none; }
+    .phone-status { display: none; }
+    .phone-body { overflow: visible; }
+    .tabbar { position: sticky; bottom: 0; }
+    .side-note { padding: 0 16px 24px; }
+    .kpis { grid-template-columns: 1fr 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .steps li.now .mark { animation: none; border-right-color: var(--leaf-7); }
+    .progress i, #toast { transition: none; }
+  }
+  @media print {
+    .topbar, .portal-nav, .no-print, #toast { display: none !important; }
+    body { background: #fff; }
+    main { padding: 0; }
+    .portal { display: block; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#" data-act="home">
+    <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#1e7d47"/><path d="M8 23c0-8 6-14 16-14 0 9-6 14-14 14" fill="#dcefe2"/><path d="M8 23c4-5 8-8 13-10" stroke="#1e7d47" stroke-width="1.6" fill="none"/></svg>
+    <span><b>CropHealth</b><small>Early warning and advisory system for crop diseases and pests</small></span>
+  </a>
+  <div id="session" class="session"></div>
+</header>
+<main id="app"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript><p class="noscript">This prototype needs JavaScript. Open it in Chrome, Edge or Firefox.</p></noscript>
+
+<script>
+"use strict";
+(function () {
+  /* =====================================================================
+   * Helpers
+   * =================================================================== */
+  const DAY = 86400000;
+  const STORE = "crophealth-ui-demo-v1";
+  const now = () => Date.now();
+  const iso = (t) => new Date(t).toISOString();
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const round1 = (v) => Math.round(v * 10) / 10;
+  const $ = (s, el = document) => el.querySelector(s);
+
+  // Escaping template tag: every ${value} is HTML-escaped unless it came from html`` or raw().
+  class Raw { constructor(s) { this.s = s; } toString() { return this.s; } }
+  const raw = (s) => new Raw(String(s));
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const val = (v) => (v == null || v === false ? "" : v instanceof Raw ? v.s : Array.isArray(v) ? v.map(val).join("") : esc(v));
+  function html(strings, ...vals) {
+    let out = strings[0];
+    for (let i = 0; i < vals.length; i++) out += val(vals[i]) + strings[i + 1];
+    return new Raw(out);
+  }
+
+  const fmtDate = (t) => new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  const fmtTime = (t) => new Date(t).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+  const fmtDateTime = (t) => `${fmtDate(t)}, ${fmtTime(t)}`;
+  function ago(t) {
+    const d = Math.floor((startOfDay(now()) - startOfDay(Date.parse(t))) / DAY);
+    return d <= 0 ? `today, ${fmtTime(t)}` : d === 1 ? "yesterday" : `${d} days ago`;
+  }
+  function startOfDay(t) { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  const dateInput = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+  /* =====================================================================
+   * Icons (simple line icons)
+   * =================================================================== */
+  const ICONS = {
+    camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+    home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
+    bell: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+    list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+    map: '<path d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4z"/><path d="M8 2v16M16 6v16"/>',
+    cloud: '<path d="M16 13v8M8 13v8M12 15v8"/><path d="M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3"/>',
+    refresh: '<path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"/>',
+    back: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+    users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+    chart: '<path d="M18 20V10M12 20V4M6 20v-6"/>',
+    cpu: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>',
+    speaker: '<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M19.1 4.9a10 10 0 0 1 0 14.2M15.5 8.5a5 5 0 0 1 0 7"/>',
+    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/>',
+    pin: '<path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+    check: '<path d="M20 6L9 17l-5-5"/>',
+    followup: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+    flask: '<path d="M9 2h6M10 2v6L4 20a1.5 1.5 0 0 0 1.3 2h13.4a1.5 1.5 0 0 0 1.3-2L14 8V2"/><path d="M7 15h10"/>',
+    leaf: '<path d="M5 20C4 12 9 5 20 4c0 10-6 16-14 16"/><path d="M5 20c3-5 7-8 11-10"/>',
+    sprout: '<path d="M12 22V11"/><path d="M12 11C12 7 9 5 4 5c0 4 3 6 8 6z"/><path d="M12 14c0-4 3-6 8-6 0 4-3 6-8 6z"/>',
+    bug: '<rect x="8" y="6" width="8" height="13" rx="4"/><path d="M12 6V3M8 10H4M8 15H4M16 10h4M16 15h4M9.5 3.5l1 2.5M14.5 3.5l-1 2.5"/>',
+    alert: '<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+    printer: '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+    logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  };
+  const icon = (n) => raw(`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ""}</svg>`);
+
+  /* =====================================================================
+   * Reference data
+   * =================================================================== */
+  const LANGS = [["en", "English"], ["kn", "ಕನ್ನಡ"], ["hi", "हिंदी"]];
+  const LANG_NAME = { en: "English", kn: "Kannada", hi: "Hindi" };
+  const VOICE = { en: "en-IN", kn: "kn-IN", hi: "hi-IN" };
+
+  const TALUKS = {
+    Kolar: { kn: "ಕೋಲಾರ", hi: "कोलार", lat: 13.137, lon: 78.129, farmers: 1240 },
+    Bangarapet: { kn: "ಬಂಗಾರಪೇಟೆ", hi: "बंगारपेट", lat: 12.991, lon: 78.178, farmers: 780 },
+    Malur: { kn: "ಮಾಲೂರು", hi: "मालूर", lat: 13.004, lon: 77.938, farmers: 860 },
+    Mulbagal: { kn: "ಮುಳಬಾಗಿಲು", hi: "मुलबागल", lat: 13.165, lon: 78.393, farmers: 910 },
+    Srinivaspur: { kn: "ಶ್ರೀನಿವಾಸಪುರ", hi: "श्रीनिवासपुर", lat: 13.339, lon: 78.212, farmers: 640 },
+    KGF: { kn: "ಕೆಜಿಎಫ್", hi: "केजीएफ", lat: 12.955, lon: 78.27, farmers: 420 },
+  };
+  const TALUK_LIST = Object.keys(TALUKS);
+  // Simulated weather forecast for the next 3 days, per taluk (temperature in °C, humidity in %, rain in mm).
+  const WEATHER_BASE = {
+    Kolar: { t: 21, h: 92, r: 18 }, Bangarapet: { t: 22, h: 80, r: 3 }, Malur: { t: 24, h: 70, r: 2 },
+    Mulbagal: { t: 30, h: 55, r: 0 }, Srinivaspur: { t: 26, h: 62, r: 0 }, KGF: { t: 25, h: 64, r: 1 },
+  };
+
+  // Pest and disease catalogue (PestDisease class) with IPM advice in three languages.
+  const PESTS = {
+    early_blight: {
+      name: { en: "Early blight", kn: "ಮುಂಚಿನ ಅಂಗಮಾರಿ ರೋಗ", hi: "अगेती झुलसा रोग" },
+      sci: "Alternaria solani", type: "Fungal disease",
+      symptoms: { en: "Brown spots with rings (a target pattern) on the lower leaves. The leaves turn yellow and dry.", kn: "ಕೆಳಗಿನ ಎಲೆಗಳ ಮೇಲೆ ಉಂಗುರದಂತಹ ಕಂದು ಚುಕ್ಕೆಗಳು. ಎಲೆಗಳು ಹಳದಿಯಾಗಿ ಒಣಗುತ್ತವೆ.", hi: "निचली पत्तियों पर छल्लेदार भूरे धब्बे। पत्तियाँ पीली होकर सूख जाती हैं।" },
+      cultural: { en: "Remove and destroy the infected lower leaves. Avoid watering from above.", kn: "ರೋಗ ತಗುಲಿದ ಕೆಳಗಿನ ಎಲೆಗಳನ್ನು ಕಿತ್ತು ನಾಶಮಾಡಿ. ಮೇಲಿನಿಂದ ನೀರು ಹಾಯಿಸಬೇಡಿ.", hi: "संक्रमित निचली पत्तियों को तोड़कर नष्ट करें। ऊपर से पानी देने से बचें।" },
+      bio: { en: "Spray a Trichoderma or Pseudomonas based bio-fungicide as written on the pack.", kn: "ಪ್ಯಾಕ್ ಮೇಲಿನ ಸೂಚನೆಯಂತೆ ಟ್ರೈಕೋಡರ್ಮಾ ಅಥವಾ ಸೂಡೋಮೊನಾಸ್ ಜೈವಿಕ ಶಿಲೀಂಧ್ರನಾಶಕ ಸಿಂಪಡಿಸಿ.", hi: "पैक पर लिखे अनुसार ट्राइकोडर्मा या स्यूडोमोनास आधारित जैव-फफूंदनाशक का छिड़काव करें।" },
+      chem: { name: "Mancozeb 75% WP", dose: { en: "2.5 g per litre of water", kn: "ಪ್ರತಿ ಲೀಟರ್ ನೀರಿಗೆ 2.5 ಗ್ರಾಂ", hi: "2.5 ग्राम प्रति लीटर पानी" } },
+    },
+    late_blight: {
+      name: { en: "Late blight", kn: "ತಡ ಅಂಗಮಾರಿ ರೋಗ", hi: "पछेती झुलसा रोग" },
+      sci: "Phytophthora infestans", type: "Water-mould disease",
+      symptoms: { en: "Large, dark, water-soaked patches on leaves and fruits. White growth under the leaves in humid weather.", kn: "ಎಲೆ ಮತ್ತು ಕಾಯಿಗಳ ಮೇಲೆ ನೀರಿನಿಂದ ನೆನೆದಂತಹ ದೊಡ್ಡ ಕಪ್ಪು ಕಲೆಗಳು. ತೇವದ ವಾತಾವರಣದಲ್ಲಿ ಎಲೆಯ ಕೆಳಭಾಗದಲ್ಲಿ ಬಿಳಿ ಬೂಷ್ಟು.", hi: "पत्तियों और फलों पर पानी से भीगे बड़े काले धब्बे। नम मौसम में पत्तियों के नीचे सफेद फफूंद।" },
+      cultural: { en: "Pull out and burn infected plants. Keep enough space between plants and drain extra water.", kn: "ರೋಗ ತಗುಲಿದ ಗಿಡಗಳನ್ನು ಕಿತ್ತು ಸುಟ್ಟುಹಾಕಿ. ಗಿಡಗಳ ನಡುವೆ ಸಾಕಷ್ಟು ಅಂತರವಿರಲಿ ಮತ್ತು ಹೆಚ್ಚುವರಿ ನೀರು ಬಸಿದು ಹೋಗಲಿ.", hi: "संक्रमित पौधों को उखाड़कर जला दें। पौधों के बीच पर्याप्त दूरी रखें और अतिरिक्त पानी निकाल दें।" },
+      bio: { en: "Spray Pseudomonas fluorescens as a preventive spray.", kn: "ಮುನ್ನೆಚ್ಚರಿಕೆಯಾಗಿ ಸೂಡೋಮೊನಾಸ್ ಫ್ಲೋರೆಸೆನ್ಸ್ ಸಿಂಪಡಿಸಿ.", hi: "बचाव के लिए स्यूडोमोनास फ्लोरेसेंस का छिड़काव करें।" },
+      chem: { name: "Metalaxyl 8% + Mancozeb 64% WP", dose: { en: "2.5 g per litre of water", kn: "ಪ್ರತಿ ಲೀಟರ್ ನೀರಿಗೆ 2.5 ಗ್ರಾಂ", hi: "2.5 ग्राम प्रति लीटर पानी" } },
+    },
+    fruit_borer: {
+      name: { en: "Fruit borer", kn: "ಕಾಯಿ ಕೊರಕ ಹುಳು", hi: "फल छेदक" },
+      sci: "Helicoverpa armigera", type: "Insect pest",
+      symptoms: { en: "Round holes in the fruits. Caterpillars feed inside the fruit.", kn: "ಕಾಯಿಗಳ ಮೇಲೆ ದುಂಡನೆಯ ರಂಧ್ರಗಳು. ಹುಳುಗಳು ಕಾಯಿಯ ಒಳಗೆ ತಿನ್ನುತ್ತವೆ.", hi: "फलों में गोल छेद। इल्लियाँ फल के अंदर खाती हैं।" },
+      cultural: { en: "Collect and destroy damaged fruits. Grow marigold around the field as a trap crop.", kn: "ಹಾನಿಯಾದ ಕಾಯಿಗಳನ್ನು ಸಂಗ್ರಹಿಸಿ ನಾಶಮಾಡಿ. ಹೊಲದ ಸುತ್ತ ಬಲೆ ಬೆಳೆಯಾಗಿ ಚೆಂಡು ಹೂ ಬೆಳೆಸಿ.", hi: "क्षतिग्रस्त फलों को इकट्ठा करके नष्ट करें। खेत के चारों ओर ट्रैप फसल के रूप में गेंदा लगाएँ।" },
+      bio: { en: "Set up pheromone traps and spray HaNPV or Bt as written on the pack.", kn: "ಫೆರೋಮೋನ್ ಬಲೆಗಳನ್ನು ಇಡಿ ಮತ್ತು ಪ್ಯಾಕ್ ಸೂಚನೆಯಂತೆ HaNPV ಅಥವಾ Bt ಸಿಂಪಡಿಸಿ.", hi: "फेरोमोन ट्रैप लगाएँ और पैक पर लिखे अनुसार HaNPV या Bt का छिड़काव करें।" },
+      chem: { name: "Chlorantraniliprole 18.5% SC", dose: { en: "0.3 ml per litre of water", kn: "ಪ್ರತಿ ಲೀಟರ್ ನೀರಿಗೆ 0.3 ಮಿ.ಲೀ.", hi: "0.3 मि.ली. प्रति लीटर पानी" } },
+    },
+    leaf_curl: {
+      name: { en: "Leaf curl virus", kn: "ಎಲೆ ಮುರುಟು ರೋಗ", hi: "पत्ती मरोड़ रोग" },
+      sci: "Tomato leaf curl virus, spread by whiteflies", type: "Virus disease",
+      symptoms: { en: "Leaves curl upwards and become small and thick. Plants stay short.", kn: "ಎಲೆಗಳು ಮೇಲ್ಮುಖವಾಗಿ ಮುರುಟಿ ಚಿಕ್ಕದಾಗಿ ದಪ್ಪವಾಗುತ್ತವೆ. ಗಿಡಗಳ ಬೆಳವಣಿಗೆ ಕುಂಠಿತವಾಗುತ್ತದೆ.", hi: "पत्तियाँ ऊपर की ओर मुड़कर छोटी और मोटी हो जाती हैं। पौधे बौने रह जाते हैं।" },
+      cultural: { en: "Pull out and destroy infected plants early. The virus is spread by whiteflies.", kn: "ರೋಗ ತಗುಲಿದ ಗಿಡಗಳನ್ನು ಬೇಗ ಕಿತ್ತು ನಾಶಮಾಡಿ. ಈ ವೈರಸ್ ಬಿಳಿ ನೊಣಗಳಿಂದ ಹರಡುತ್ತದೆ.", hi: "संक्रमित पौधों को जल्दी उखाड़कर नष्ट करें। यह विषाणु सफेद मक्खी से फैलता है।" },
+      bio: { en: "Put up yellow sticky traps and spray neem oil (5 ml per litre of water).", kn: "ಹಳದಿ ಅಂಟು ಬಲೆಗಳನ್ನು ಇಡಿ ಮತ್ತು ಬೇವಿನ ಎಣ್ಣೆ (ಪ್ರತಿ ಲೀಟರ್ ನೀರಿಗೆ 5 ಮಿ.ಲೀ.) ಸಿಂಪಡಿಸಿ.", hi: "पीले चिपचिपे ट्रैप लगाएँ और नीम तेल (5 मि.ली. प्रति लीटर पानी) का छिड़काव करें।" },
+      chem: { name: "Imidacloprid 17.8% SL (for whiteflies)", dose: { en: "0.3 ml per litre of water", kn: "ಪ್ರತಿ ಲೀಟರ್ ನೀರಿಗೆ 0.3 ಮಿ.ಲೀ.", hi: "0.3 मि.ली. प्रति लीटर पानी" } },
+    },
+    thrips: {
+      name: { en: "Thrips", kn: "ಥ್ರಿಪ್ಸ್ ಕೀಟ", hi: "थ्रिप्स कीट" },
+      sci: "Scirtothrips dorsalis", type: "Insect pest",
+      symptoms: { en: "Leaves curl upwards with silvery patches. Flowers drop.", kn: "ಎಲೆಗಳು ಮೇಲ್ಮುಖವಾಗಿ ಮುರುಟುತ್ತವೆ ಮತ್ತು ಬೆಳ್ಳಿಯಂತಹ ಕಲೆಗಳು ಕಾಣುತ್ತವೆ. ಹೂವುಗಳು ಉದುರುತ್ತವೆ.", hi: "पत्तियाँ ऊपर की ओर मुड़ती हैं और चाँदी जैसे धब्बे दिखते हैं। फूल झड़ जाते हैं।" },
+      cultural: { en: "Do not grow chilli next to onion. Remove weeds around the field.", kn: "ಮೆಣಸಿನಕಾಯಿಯನ್ನು ಈರುಳ್ಳಿಯ ಪಕ್ಕದಲ್ಲಿ ಬೆಳೆಯಬೇಡಿ. ಹೊಲದ ಸುತ್ತಲಿನ ಕಳೆಗಳನ್ನು ತೆಗೆಯಿರಿ.", hi: "मिर्च को प्याज के पास न लगाएँ। खेत के आसपास के खरपतवार हटाएँ।" },
+      bio: { en: "Put up blue sticky traps and spray neem seed kernel extract (5%).", kn: "ನೀಲಿ ಅಂಟು ಬಲೆಗಳನ್ನು ಇಡಿ ಮತ್ತು ಬೇವಿನ ಬೀಜದ ಕಷಾಯ (5%) ಸಿಂಪಡಿಸಿ.", hi: "नीले चिपचिपे ट्रैप लगाएँ और नीम बीज अर्क (5%) का छिड़काव करें।" },
+      chem: { name: "Fipronil 5% SC", dose: { en: "2 ml per litre of water", kn: "ಪ್ರತಿ ಲೀಟರ್ ನೀರಿಗೆ 2 ಮಿ.ಲೀ.", hi: "2 मि.ली. प्रति लीटर पानी" } },
+    },
+  };
+  const PEST_LIST = Object.keys(PESTS);
+  const pestName = (p, L = "en") => (p && PESTS[p] ? PESTS[p].name[L] : "Unknown");
+
+  // Words used on the farmer's advice and alert screens, in three languages.
+  const T = {
+    listen: { en: "Listen", kn: "ಆಲಿಸಿ", hi: "सुनें" },
+    symptoms: { en: "Symptoms", kn: "ಲಕ್ಷಣಗಳು", hi: "लक्षण" },
+    cultural: { en: "Field practices", kn: "ಬೇಸಾಯ ಕ್ರಮಗಳು", hi: "खेती के उपाय" },
+    bio: { en: "Biological control", kn: "ಜೈವಿಕ ನಿಯಂತ್ರಣ", hi: "जैविक नियंत्रण" },
+    chem: { en: "Chemical control, only if it is spreading", kn: "ರಾಸಾಯನಿಕ ನಿಯಂತ್ರಣ (ಹರಡುತ್ತಿದ್ದರೆ ಮಾತ್ರ)", hi: "रासायनिक नियंत्रण (केवल फैलने पर)" },
+    product: { en: "Recommended product", kn: "ಶಿಫಾರಸು ಮಾಡಿದ ಔಷಧಿ", hi: "सुझाई गई दवा" },
+    dose: { en: "Dose", kn: "ಪ್ರಮಾಣ", hi: "मात्रा" },
+    wait: { en: "Waiting period before harvest", kn: "ಕೊಯ್ಲಿಗೆ ಮುನ್ನ ಕಾಯುವ ಅವಧಿ", hi: "तुड़ाई से पहले प्रतीक्षा अवधि" },
+    waitVal: { en: "As printed on the product label", kn: "ಔಷಧಿಯ ಲೇಬಲ್‌ನಲ್ಲಿ ಮುದ್ರಿಸಿರುವಂತೆ", hi: "दवा के लेबल पर लिखे अनुसार" },
+    safety: { en: "Safety", kn: "ಮುನ್ನೆಚ್ಚರಿಕೆ", hi: "सावधानी" },
+    safetyText: { en: "Wear gloves and a mask while spraying. Keep children and animals away from the field after spraying.", kn: "ಸಿಂಪಡಿಸುವಾಗ ಕೈಗವಸು ಮತ್ತು ಮುಖಗವಸು ಧರಿಸಿ. ಸಿಂಪಡಣೆಯ ನಂತರ ಮಕ್ಕಳು ಮತ್ತು ಪ್ರಾಣಿಗಳನ್ನು ಹೊಲದಿಂದ ದೂರವಿಡಿ.", hi: "छिड़काव करते समय दस्ताने और मास्क पहनें। छिड़काव के बाद बच्चों और पशुओं को खेत से दूर रखें।" },
+    high: { en: "High risk", kn: "ಹೆಚ್ಚಿನ ಅಪಾಯ", hi: "अधिक खतरा" },
+    medium: { en: "Medium risk", kn: "ಮಧ್ಯಮ ಅಪಾಯ", hi: "मध्यम खतरा" },
+    low: { en: "Low risk", kn: "ಕಡಿಮೆ ಅಪಾಯ", hi: "कम खतरा" },
+    advisory: { en: "Advice ready", kn: "ಸಲಹೆ ಸಿದ್ಧ", hi: "सलाह तैयार" },
+    review: { en: "With an expert", kn: "ತಜ್ಞರ ಪರಿಶೀಲನೆಯಲ್ಲಿ", hi: "विशेषज्ञ के पास" },
+    lab: { en: "Sent to a lab", kn: "ಪ್ರಯೋಗಾಲಯಕ್ಕೆ ಕಳುಹಿಸಲಾಗಿದೆ", hi: "लैब भेजा गया" },
+    resolved: { en: "Case closed", kn: "ಪ್ರಕರಣ ಮುಕ್ತಾಯ", hi: "केस बंद" },
+    openAdvice: { en: "Open advice", kn: "ಸಲಹೆ ನೋಡಿ", hi: "सलाह देखें" },
+  };
+  const t = (k, L = state.lang) => (T[k] ? T[k][L] || T[k].en : k);
+
+  function alertText(a, L) {
+    const pest = a.pest ? pestName(a.pest, L) : "";
+    const tk = a.taluk ? (L === "en" ? a.taluk : TALUKS[a.taluk][L]) : "";
+    const id = a.caseId;
+    if (a.type === "risk") {
+      const reason = {
+        wet: { en: `humidity ${a.h}%, rain ${a.r} mm`, kn: `ತೇವಾಂಶ ${a.h}%, ಮಳೆ ${a.r} ಮಿ.ಮೀ.`, hi: `नमी ${a.h}%, वर्षा ${a.r} मिमी` },
+        dry: { en: `temperature ${a.t}°C, humidity ${a.h}%`, kn: `ತಾಪಮಾನ ${a.t}°C, ತೇವಾಂಶ ${a.h}%`, hi: `तापमान ${a.t}°C, नमी ${a.h}%` },
+        trap: { en: `trap count ${a.c} per day`, kn: `ಬಲೆಯಲ್ಲಿ ದಿನಕ್ಕೆ ${a.c} ಕೀಟಗಳು`, hi: `ट्रैप गिनती ${a.c} प्रतिदिन` },
+      }[a.kind][L];
+      const lvl = T[a.level][L];
+      return {
+        en: `${pest}: ${lvl.toLowerCase()} in ${tk} taluk for the next 3 days (${reason}). Check your crop and follow the IPM advice.`,
+        kn: `${pest}: ಮುಂದಿನ 3 ದಿನಗಳಲ್ಲಿ ${tk} ತಾಲ್ಲೂಕಿನಲ್ಲಿ ${lvl} (${reason}). ನಿಮ್ಮ ಬೆಳೆಯನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಐಪಿಎಂ ಸಲಹೆಯನ್ನು ಪಾಲಿಸಿ.`,
+        hi: `${pest}: अगले 3 दिनों में ${tk} तालुक में ${lvl} (${reason})। अपनी फसल की जाँच करें और आईपीएम सलाह का पालन करें।`,
+      }[L];
+    }
+    if (a.type === "advisory") return { en: `Case ${id}: ${pest}. Your advice is ready.`, kn: `ಪ್ರಕರಣ ${id}: ${pest}. ನಿಮ್ಮ ಸಲಹೆ ಸಿದ್ಧವಾಗಿದೆ.`, hi: `केस ${id}: ${pest}। आपकी सलाह तैयार है।` }[L];
+    if (a.type === "review") return { en: `Case ${id}: an expert will check your photo and reply soon.`, kn: `ಪ್ರಕರಣ ${id}: ತಜ್ಞರು ನಿಮ್ಮ ಫೋಟೋವನ್ನು ಪರಿಶೀಲಿಸಿ ಶೀಘ್ರದಲ್ಲೇ ಉತ್ತರಿಸುತ್ತಾರೆ.`, hi: `केस ${id}: विशेषज्ञ आपकी फोटो की जाँच करके जल्द जवाब देंगे।` }[L];
+    if (a.type === "lab") return { en: `Case ${id} has been sent to a lab. Please give a plant sample to the extension worker.`, kn: `ಪ್ರಕರಣ ${id} ಅನ್ನು ಪ್ರಯೋಗಾಲಯಕ್ಕೆ ಕಳುಹಿಸಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಗಿಡದ ಮಾದರಿಯನ್ನು ವಿಸ್ತರಣಾ ಕಾರ್ಯಕರ್ತರಿಗೆ ನೀಡಿ.`, hi: `केस ${id} लैब भेजा गया है। कृपया पौधे का नमूना विस्तार कार्यकर्ता को दें।` }[L];
+    if (a.type === "resolved") return { en: `Case ${id} is closed. Thank you for your feedback.`, kn: `ಪ್ರಕರಣ ${id} ಮುಕ್ತಾಯಗೊಂಡಿದೆ. ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆಗೆ ಧನ್ಯವಾದಗಳು.`, hi: `केस ${id} बंद कर दिया गया है। आपकी प्रतिक्रिया के लिए धन्यवाद।` }[L];
+    return "";
+  }
+
+  // Crop stages by days after sowing (used by Farm.getCropStage()).
+  const STAGES = {
+    Tomato: [[0, "Seedling"], [21, "Vegetative"], [45, "Flowering"], [70, "Fruiting"], [110, "Harvest"]],
+    Chilli: [[0, "Seedling"], [30, "Vegetative"], [60, "Flowering"], [90, "Fruiting"], [150, "Harvest"]],
+    Beans: [[0, "Seedling"], [15, "Vegetative"], [35, "Flowering"], [50, "Pod formation"], [70, "Harvest"]],
+    Ragi: [[0, "Seedling"], [20, "Tillering"], [55, "Flowering"], [80, "Grain filling"], [110, "Harvest"]],
+  };
+  function stageFor(crop, sowing) {
+    const s = Date.parse(sowing);
+    if (!STAGES[crop] || isNaN(s)) return null;
+    const day = Math.floor((startOfDay(now()) - startOfDay(s)) / DAY);
+    if (day < 0) return null;
+    let stage = STAGES[crop][0][1];
+    for (const [d, name] of STAGES[crop]) if (day >= d) stage = name;
+    return { day, stage };
+  }
+
+  const STATE_LABEL = { "Submitted": "Submitted", "Analyzing": "Analyzing", "Image Rejected": "Image rejected", "Diagnosed": "Diagnosed", "Expert Review": "Expert review", "Lab Testing": "Lab testing", "Under Treatment": "Under treatment", "Resolved": "Resolved" };
+  const STATE_CHIP = { "Submitted": "info", "Analyzing": "info", "Image Rejected": "high", "Diagnosed": "info", "Expert Review": "medium", "Lab Testing": "medium", "Under Treatment": "info", "Resolved": "low" };
+  // Expected next states, following the state diagram, used to draw the rest of a case's journey.
+  const NEXT_PATH = { "Submitted": ["Analyzing"], "Analyzing": ["Diagnosed", "Under Treatment", "Resolved"], "Image Rejected": ["Submitted"], "Diagnosed": ["Under Treatment", "Resolved"], "Expert Review": ["Diagnosed", "Under Treatment", "Resolved"], "Lab Testing": ["Expert Review", "Diagnosed", "Under Treatment", "Resolved"], "Under Treatment": ["Resolved"], "Resolved": [] };
+  const statusChip = (s) => html`<span class="chip ${STATE_CHIP[s] || "plain"}">${STATE_LABEL[s] || s}</span>`;
+
+  const LABS = ["District Plant Health Clinic, Kolar", "University Plant Pathology Lab", "Regional Pest Diagnostic Lab"];
+  const TRAPS = { "PT-KLR-07": "Kolar", "PT-KLR-09": "Kolar", "PT-MLR-02": "Malur", "PT-MBL-04": "Mulbagal", "PT-BGP-01": "Bangarapet", "PT-SNP-03": "Srinivaspur" };
+  const THRESHOLD = { fruit_borer: 8, thrips: 10 };
+  const TRAP_PESTS = ["fruit_borer", "thrips"];
+
+  const ROLES = {
+    farmer: { label: "Farmer", user: "Ramesh K", phone: "+91 90000 00001", client: "Mobile app", desc: "Mobile app. Diagnose crops from photos, read advice and alerts, and keep the farm profile up to date." },
+    worker: { label: "Extension worker", user: "Suresh M", phone: "+91 90000 00002", client: "Mobile app", desc: "Mobile app. Diagnose crops for farmers, enter pest-trap counts and record follow-up visits." },
+    expert: { label: "Agri expert", user: "Dr. Anitha Rao", phone: "+91 90000 00003", client: "Web portal", desc: "Web portal. Check diagnoses the AI is unsure about and send difficult cases to a lab." },
+    officer: { label: "Agriculture officer", user: "K. Prakash", phone: "+91 90000 00004", client: "Web portal", desc: "Web portal. See the hotspot map and dashboard, and run the daily risk forecast." },
+    admin: { label: "Admin", user: "System admin", phone: "+91 90000 00005", client: "Web portal", desc: "Web portal. Retrain the AI model and manage users." },
+  };
+  const MOBILE_ROLES = ["farmer", "worker"];
+  const NAV = {
+    farmer: [["f-home", "Home", "home"], ["f-diagnose", "Diagnose", "camera"], ["f-cases", "My cases", "list"], ["f-alerts", "Alerts", "bell"], ["f-farm", "My farm", "sprout"]],
+    worker: [["w-diagnose", "Diagnose", "camera"], ["w-traps", "Trap data", "bug"], ["w-followups", "Follow-ups", "followup"]],
+    expert: [["e-pending", "Pending cases", "list"], ["e-lab", "Lab referrals", "flask"]],
+    officer: [["o-dashboard", "Dashboard", "map"], ["o-forecast", "Risk forecast", "cloud"]],
+    admin: [["a-model", "AI model", "cpu"], ["a-users", "Users", "users"]],
+  };
+  const SUBVIEWS = { "f-case": "f-cases", "f-advisory": "f-cases" };
+  const ROLE_OF_VIEW = {};
+  Object.entries(NAV).forEach(([r, items]) => items.forEach(([v]) => (ROLE_OF_VIEW[v] = r)));
+  Object.keys(SUBVIEWS).forEach((v) => (ROLE_OF_VIEW[v] = "farmer"));
+
+  // Which use case and sequence diagram each screen comes from (shown next to the screen).
+  const NOTES = {
+    "f-home": { title: "Home screen", uc: "Login", ref: "sequence diagram SD01", text: "After login the app opens the screens for the user's role. The farmer's home shows the latest risk alert for their taluk and a summary of the farm." },
+    "f-diagnose": { title: "Photo diagnosis", uc: "Diagnose Crop from Image", ref: "sequence diagram SD03", text: "The photo is uploaded with its GPS location. The server checks the image quality and asks the AI model for a prediction. 80% confidence or more gives advice at once; less goes to an agri expert." },
+    "f-cases": { title: "My cases", uc: "Diagnose Crop from Image", ref: "sequence diagram SD03", text: "Every photo becomes a case, a Diagnosis object. Its status follows the state diagram." },
+    "f-case": { title: "Case journey", uc: "Diagnose Crop from Image", ref: "the state diagram", text: "The journey lists the states this diagnosis has passed through and the ones still ahead, exactly as in the state diagram." },
+    "f-advisory": { title: "IPM advice", uc: "Get IPM Advisory", ref: "sequence diagram SD04", text: "The advice lists field practices, biological control and a safe chemical with its dose, translated into the farmer's language. Listen reads it aloud." },
+    "f-alerts": { title: "Alerts and advice", uc: "View Alerts & Advisories", ref: "sequence diagram SD05", text: "Alerts are sorted by risk level and can be read aloud in the farmer's language." },
+    "f-farm": { title: "Farm profile", uc: "Manage Farm Profile", ref: "sequence diagram SD02", text: "The crop stage is worked out from the sowing date. It is used when the advice is built." },
+    "w-diagnose": { title: "Diagnosis for a farmer", uc: "Diagnose Crop from Image", ref: "sequence diagram SD03", text: "Extension workers can diagnose crops for farmers who do not have a smartphone." },
+    "w-traps": { title: "Trap and sensor data", uc: "Submit Trap & Sensor Data", ref: "sequence diagram SD06", text: "IoT sensors send readings automatically and workers type in trap counts. A count at or above the threshold flags the area for the risk forecast." },
+    "w-followups": { title: "Follow-up visits", uc: "Record Follow-up & Feedback", ref: "sequence diagram SD10", text: "A solved case is closed and added to the AI training data. A case that has not improved goes back to the expert." },
+    "e-pending": { uc: "Validate Diagnosis", ref: "SD08", text: "Cases where the AI is less than 80% sure wait here. The expert confirms or corrects the result, or sends the case to a lab." },
+    "e-lab": { uc: "Refer Case to Lab", ref: "SD09", text: "When the lab result arrives, the case goes back to the expert's pending list, as in the state diagram." },
+    "o-dashboard": { uc: "View Dashboard & Hotspot Map", ref: "SD11", text: "Hotspots are worked out from the GPS location of each case photo." },
+    "o-forecast": { uc: "Forecast Pest & Disease Risk", ref: "SD07", text: "In the real system the server runs this every morning. A high risk sends an SMS or app alert to the farmers in that taluk." },
+    "a-model": { uc: "Retrain AI Model", ref: "SD12", text: "The new model is deployed only if its accuracy is better than the model in use." },
+    "a-users": { uc: "Login", ref: "SD01", text: "Every user has a role and a preferred language. The role decides which screens they see." },
+  };
+
+  /* =====================================================================
+   * Sample photos (drawn, so the demo works without real photos)
+   * =================================================================== */
+  const LEAF = '<path d="M20 150C50 40 180 12 245 30 225 120 140 186 20 150Z" fill="#4d9a3a" stroke="#2f6b22" stroke-width="3"/><path d="M20 150C100 110 170 70 245 30M80 125l12-40M118 106l18-38M158 86l24-34M100 120l36 6M146 96l44 2" stroke="#2f6b22" stroke-width="2.5" fill="none"/>';
+  const RINGS = '<g><circle cx="98" cy="96" r="17" fill="#6b4a1e"/><circle cx="98" cy="96" r="11" fill="none" stroke="#3f2a0e" stroke-width="2.5"/><circle cx="98" cy="96" r="5" fill="#3f2a0e"/><circle cx="98" cy="96" r="23" fill="none" stroke="#c9b44a" stroke-width="3" opacity=".75"/><circle cx="152" cy="72" r="12" fill="#6b4a1e"/><circle cx="152" cy="72" r="7" fill="none" stroke="#3f2a0e" stroke-width="2.5"/><circle cx="152" cy="72" r="17" fill="none" stroke="#c9b44a" stroke-width="3" opacity=".75"/><circle cx="176" cy="106" r="9" fill="#7a5524"/><circle cx="176" cy="106" r="4" fill="#3f2a0e"/><circle cx="62" cy="132" r="8" fill="#7a5524"/></g>';
+  const SAMPLE_ART = {
+    early: LEAF + RINGS,
+    late: LEAF + '<path d="M118 66C150 50 196 58 204 86 198 116 152 126 126 112 108 100 106 78 118 66Z" fill="#3b3a22" stroke="#a9bf6e" stroke-width="5" opacity=".95"/><path d="M52 128C70 112 96 116 100 132 94 150 66 154 52 140Z" fill="#3b3a22" stroke="#a9bf6e" stroke-width="4"/><g fill="#e9efe4" opacity=".8"><circle cx="150" cy="96" r="2.5"/><circle cx="160" cy="88" r="2"/><circle cx="142" cy="84" r="2"/><circle cx="172" cy="80" r="2.5"/></g>',
+    borer: '<circle cx="128" cy="108" r="64" fill="#d8392b" stroke="#a52317" stroke-width="3"/><ellipse cx="102" cy="82" rx="17" ry="10" fill="#f07a6a" opacity=".7"/><path d="M128 46l9-15 2 16 15-6-10 12 15 6-16 2-6 13-4-13-15 4 10-10-12-8 16 0z" fill="#3f7d2c"/><circle cx="160" cy="122" r="12" fill="#3b1a12"/><path d="M150 130c20 12 40 10 56 22" stroke="#86b24f" stroke-width="11" stroke-linecap="round" fill="none"/><g fill="#5f8a33"><circle cx="168" cy="137" r="2.5"/><circle cx="182" cy="140" r="2.5"/><circle cx="196" cy="146" r="2.5"/></g>',
+    curl: '<path d="M38 146C58 84 118 52 214 60 202 84 218 96 196 112 184 128 160 120 150 142 118 154 78 170 38 146Z" fill="#7aa83f" stroke="#4d7a2a" stroke-width="3"/><path d="M214 60c-18 24-8 36-28 48M150 142c4-14 18-22 30-24" stroke="#d8d36a" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M38 146C98 120 150 92 214 60M84 140c4-12 10-22 20-30M118 124c6-12 14-22 26-30" stroke="#4d7a2a" stroke-width="2.5" fill="none"/>',
+    thrips: '<path d="M26 124C90 70 170 58 238 74 182 106 100 132 26 124Z" fill="#4f8f3a" stroke="#2f6b22" stroke-width="3"/><path d="M26 124C100 104 170 86 238 74" stroke="#2f6b22" stroke-width="2.5" fill="none"/><g stroke="#e3eaec" stroke-width="4" stroke-linecap="round" opacity=".9"><path d="M70 108l26-6M110 98l22-8M150 90l20-6M96 116l20-4M136 104l24-6M186 86l16-4"/></g><g fill="#e2c55a"><ellipse cx="124" cy="94" rx="5" ry="1.8"/><ellipse cx="170" cy="96" rx="5" ry="1.8"/><ellipse cx="90" cy="110" rx="5" ry="1.8"/></g>',
+    blurry: "",
+  };
+  const SAMPLES = {
+    early: { short: "Ringed spots", label: "Tomato leaf with brown ringed spots", ai: [["early_blight", 91], ["late_blight", 6]] },
+    late: { short: "Dark patches", label: "Tomato leaf with dark wet patches", ai: [["late_blight", 64], ["early_blight", 29]] },
+    borer: { short: "Hole in fruit", label: "Tomato fruit with a hole and a caterpillar", ai: [["fruit_borer", 88], ["early_blight", 4]] },
+    curl: { short: "Curled leaf", label: "Small, curled tomato leaf", ai: [["leaf_curl", 83], ["thrips", 9]] },
+    thrips: { short: "Silver streaks", label: "Chilli leaf with silver streaks", ai: [["thrips", 86], ["leaf_curl", 8]] },
+    blurry: { short: "Blurred photo", label: "Blurred photo of a leaf", quality: "The photo is blurred. Hold the phone steady and focus on the leaf." },
+  };
+  let blurId = 0;
+  function sampleSvg(k, labelled) {
+    const lab = labelled ? `role="img" aria-label="${esc(SAMPLES[k].label)}"` : 'aria-hidden="true"';
+    let art = SAMPLE_ART[k];
+    if (k === "blurry") { const id = "ch-blur-" + ++blurId; art = `<defs><filter id="${id}"><feGaussianBlur stdDeviation="7"/></filter></defs><g filter="url(#${id})">${LEAF}${RINGS}</g>`; }
+    return raw(`<svg viewBox="0 0 260 195" preserveAspectRatio="xMidYMid slice" ${lab}><rect width="260" height="195" fill="#26332b"/>${art}</svg>`);
+  }
+  function photo(img, labelled = true) {
+    if (img && img.data) return html`<img src="${img.data}" alt="${labelled ? "Uploaded crop photo" : ""}">`;
+    if (img && img.sample) return sampleSvg(img.sample, labelled);
+    return "";
+  }
+
+  /* =====================================================================
+   * Demo data (what the database would hold)
+   * =================================================================== */
+  function seed() {
+    const s = {
+      v: 1, lang: "en", session: null, view: "login", viewId: null,
+      nextCase: 1056, nextAlert: 1, nextLab: 209, nextReading: 1,
+      farm: { crop: "Tomato", variety: "Arka Rakshak", sowing: dateInput(now() - 84 * DAY), soil: "Red loamy", area: "1.5", taluk: "Kolar", lat: 13.1367, lon: 78.1292 },
+      cases: [], alerts: [], readings: [],
+      weather: JSON.parse(JSON.stringify(WEATHER_BASE)), lastForecast: iso(now() - 4 * 3600000),
+      model: { version: "v1.3", accuracy: 89.4, trained: iso(now() - 42 * DAY), newConfirmed: 1240,
+        history: [
+          { v: "v1.3", at: iso(now() - 42 * DAY), acc: 89.4, deployed: true },
+          { v: "v1.3-rc", at: iso(now() - 49 * DAY), acc: 88.7, deployed: false },
+          { v: "v1.2", at: iso(now() - 90 * DAY), acc: 88.9, deployed: true },
+        ] },
+      users: [
+        { name: "Ramesh K", role: "farmer", phone: "+91 90000 00001", lang: "kn", area: "Kolar" },
+        { name: "Manjunath S", role: "farmer", phone: "+91 90000 00011", lang: "kn", area: "Kolar" },
+        { name: "Lakshmi N", role: "farmer", phone: "+91 90000 00012", lang: "kn", area: "Mulbagal" },
+        { name: "Suresh M", role: "worker", phone: "+91 90000 00002", lang: "kn", area: "Kolar taluk" },
+        { name: "Dr. Anitha Rao", role: "expert", phone: "+91 90000 00003", lang: "en", area: "Plant pathology" },
+        { name: "Dr. Imran Pasha", role: "expert", phone: "+91 90000 00013", lang: "en", area: "Entomology" },
+        { name: "K. Prakash", role: "officer", phone: "+91 90000 00004", lang: "en", area: "Kolar district" },
+        { name: "System admin", role: "admin", phone: "+91 90000 00005", lang: "en", area: "All" },
+      ],
+      draft: {}, diag: {}, sel: {}, retrain: null,
+    };
+    const C = (id, farmer, crop, taluk, dx, dy, ai, status, days, sample) => {
+      const t0 = now() - days * DAY - 2 * 3600000;
+      const base = TALUKS[taluk];
+      const c = { id, farmer, crop, taluk, lat: +(base.lat + dy / 111).toFixed(4), lon: +(base.lon + dx / 108).toFixed(4), created: iso(t0), image: { sample },
+        ai: ai.map(([p, conf]) => ({ p, conf })), pest: ai[0][0], conf: ai[0][1], status: "Submitted", history: [], followUps: [], lab: null, by: null };
+      const step = (st, at, note) => { c.history.push({ s: st, t: iso(at), note }); c.status = st; };
+      step("Submitted", t0, "Photo uploaded with GPS location");
+      step("Analyzing", t0 + 60000, "AI model running");
+      if (status === "Expert Review" || status === "Lab Testing") {
+        step("Expert Review", t0 + 120000, `The AI is ${c.conf}% sure, so an agri expert will check it`);
+        if (status === "Lab Testing") {
+          const sent = t0 + DAY / 2;
+          c.lab = { id: "LR-208", name: LABS[0], sent: iso(sent) };
+          step("Lab Testing", sent, `Sample sent to ${LABS[0]}`);
+        }
+      } else {
+        step("Diagnosed", t0 + 120000, `AI result: ${pestName(c.pest)} (${c.conf}%)`);
+        step("Under Treatment", t0 + 180000, "IPM advisory sent to the farmer");
+        if (status === "Resolved") {
+          const at = t0 + 7 * DAY;
+          c.followUps.push({ at: iso(at), outcome: "No new damage after the advised treatment", solved: true });
+          step("Resolved", at, "Follow-up: problem solved, case closed and saved for AI training");
+        }
+      }
+      s.cases.push(c);
+      return c;
+    };
+    C("D-1050", "Venkatesh R", "Tomato", "Kolar", -2.0, 1.0, [["leaf_curl", 76], ["early_blight", 12]], "Expert Review", 0, "curl");
+    C("D-1045", "Lakshmi N", "Chilli", "Mulbagal", 0.5, 0.8, [["thrips", 71], ["leaf_curl", 18]], "Expert Review", 1, "thrips");
+    C("D-1042", "Manjunath S", "Tomato", "Kolar", 1.5, -1.2, [["late_blight", 64], ["early_blight", 29]], "Expert Review", 1, "late");
+    C("D-1047", "Shivanna", "Tomato", "Malur", 0.6, -0.5, [["late_blight", 58], ["early_blight", 31]], "Lab Testing", 2, "late");
+    C("D-1041", "Padma", "Tomato", "Bangarapet", -1.1, 0.7, [["early_blight", 84], ["late_blight", 9]], "Under Treatment", 2, "early");
+    C("D-1039", "Ramesh K", "Tomato", "Kolar", 0, 0, [["early_blight", 91], ["late_blight", 6]], "Under Treatment", 3, "early");
+    C("D-1037", "Anjinappa", "Chilli", "Mulbagal", 1.2, -0.9, [["thrips", 81], ["leaf_curl", 11]], "Under Treatment", 4, "thrips");
+    C("D-1036", "Muniyappa", "Tomato", "Kolar", 2.2, 0.8, [["late_blight", 86], ["early_blight", 10]], "Under Treatment", 4, "late");
+    C("D-1034", "Nagaraj", "Tomato", "Malur", 1.4, 0.1, [["fruit_borer", 92], ["early_blight", 3]], "Under Treatment", 5, "borer");
+    C("D-1033", "Savitha", "Tomato", "Kolar", -1.0, -1.8, [["late_blight", 82], ["early_blight", 14]], "Under Treatment", 5, "late");
+    C("D-1031", "Gowramma", "Tomato", "Bangarapet", 0.3, 0.2, [["early_blight", 88], ["late_blight", 8]], "Under Treatment", 6, "early");
+    C("D-1028", "Narayanappa", "Tomato", "Malur", -0.8, 0.4, [["fruit_borer", 90], ["early_blight", 4]], "Under Treatment", 7, "borer");
+    C("D-1030", "Krishnappa", "Tomato", "Malur", 0.2, 1.1, [["fruit_borer", 87], ["early_blight", 5]], "Resolved", 9, "borer");
+    C("D-1026", "Hanumanthappa", "Tomato", "KGF", 0.5, 0.5, [["early_blight", 80], ["late_blight", 15]], "Resolved", 11, "early");
+    C("D-1025", "Chandrappa", "Tomato", "Kolar", 0.9, 2.0, [["early_blight", 93], ["late_blight", 4]], "Resolved", 12, "early");
+    C("D-1022", "Rathnamma", "Chilli", "Mulbagal", -0.7, -0.4, [["thrips", 88], ["leaf_curl", 7]], "Resolved", 14, "thrips");
+    C("D-1019", "Yellappa", "Tomato", "Srinivaspur", 0.3, -0.6, [["leaf_curl", 89], ["thrips", 6]], "Resolved", 16, "curl");
+    C("D-1012", "Ramesh K", "Tomato", "Kolar", 0.4, 0.3, [["leaf_curl", 85], ["early_blight", 8]], "Resolved", 24, "curl");
+
+    const A = (type, at, extra) => s.alerts.push({ id: "A" + s.nextAlert++, type, at: iso(at), ...extra });
+    A("risk", now() - 4 * 3600000, { taluk: "Kolar", pest: "late_blight", level: "high", kind: "wet", t: 21, h: 92, r: 18 });
+    A("advisory", now() - 3 * DAY, { caseId: "D-1039", pest: "early_blight", taluk: "Kolar" });
+    A("risk", now() - 9 * DAY, { taluk: "Kolar", pest: "fruit_borer", level: "high", kind: "trap", c: 9 });
+    A("resolved", now() - 17 * DAY, { caseId: "D-1012", taluk: "Kolar" });
+
+    const R = (trap, pest, count, src, hoursAgo) => s.readings.push({ id: s.nextReading++, trap, taluk: TRAPS[trap], pest, count, src, at: iso(now() - hoursAgo * 3600000), flagged: count >= THRESHOLD[pest] });
+    R("PT-BGP-01", "fruit_borer", 3, "IoT sensor", 20);
+    R("PT-MLR-02", "fruit_borer", 7, "Manual", 26);
+    R("PT-MBL-04", "thrips", 9, "IoT sensor", 9);
+    R("PT-KLR-07", "fruit_borer", 4, "IoT sensor", 6);
+    s.readings.reverse();
+    return s;
+  }
+
+  let state;
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE) || "null");
+      if (saved && saved.v === 1 && Array.isArray(saved.cases)) {
+        saved.diag = {}; // an interrupted diagnosis or retraining run does not survive a reload
+        saved.retrain = null;
+        saved.busy = false;
+        saved.loginError = "";
+        return saved;
+      }
+    } catch (e) { /* storage blocked or corrupt: start fresh */ }
+    return seed();
+  }
+  function save() {
+    try { localStorage.setItem(STORE, JSON.stringify(state)); }
+    catch (e) {
+      // Storage full: drop uploaded photos from the oldest cases, then try once more.
+      state.cases.slice().reverse().forEach((c) => { if (c.image && c.image.data) c.image = { sample: "early" }; });
+      try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e2) { /* keep working in memory */ }
+    }
+  }
+
+  /* =====================================================================
+   * Domain logic
+   * =================================================================== */
+  const caseById = (id) => state.cases.find((c) => c.id === id);
+  function pushState(c, s, note, at = now()) { c.history.push({ s, t: iso(at), note }); c.status = s; }
+  function addAlert(a) { state.alerts.unshift({ id: "A" + state.nextAlert++, at: iso(now()), ...a }); }
+  const RISK_RANK = { high: 0, medium: 1, low: 2 };
+
+  function farmerAlerts() {
+    const me = ROLES.farmer.user;
+    return state.alerts
+      .filter((a) => (a.type === "risk" && a.taluk === state.farm.taluk) || (a.caseId && (caseById(a.caseId) || {}).farmer === me))
+      .sort((a, b) => (RISK_RANK[a.level] ?? 3) - (RISK_RANK[b.level] ?? 3) || Date.parse(b.at) - Date.parse(a.at));
+  }
+
+  function trapMax(taluk, pest) {
+    const since = now() - 3 * DAY;
+    return state.readings.filter((r) => r.taluk === taluk && r.pest === pest && Date.parse(r.at) >= since).reduce((m, r) => Math.max(m, r.count), 0);
+  }
+  // RiskAlert.calculateRisk(): simple, explainable rules per taluk.
+  function assess(taluk) {
+    const w = state.weather[taluk];
+    let lb = "low";
+    if (w.h >= 85 && w.t >= 15 && w.t <= 26 && w.r >= 5) lb = "high";
+    else if (w.h >= 75 && w.t <= 28) lb = "medium";
+    const fb = trapMax(taluk, "fruit_borer");
+    const th = trapMax(taluk, "thrips");
+    const thLevel = th >= THRESHOLD.thrips ? "high" : (w.t >= 28 && w.h <= 60) || th >= 6 ? "medium" : "low";
+    const risks = [
+      { pest: "late_blight", level: lb, kind: "wet" },
+      { pest: "fruit_borer", level: fb >= THRESHOLD.fruit_borer ? "high" : fb >= 5 ? "medium" : "low", kind: "trap", c: fb },
+      { pest: "thrips", level: thLevel, kind: th >= 6 ? "trap" : "dry", c: th },
+    ].sort((a, b) => RISK_RANK[a.level] - RISK_RANK[b.level]);
+    return { ...risks[0], w, fb, th };
+  }
+
+  // Simulated AI for uploaded photos: a real image-quality check, then a repeatable pseudo prediction.
+  function analysePhoto(img) {
+    const W = 128, H = Math.max(1, Math.round((img.naturalHeight / img.naturalWidth) * W));
+    const cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    const g = cv.getContext("2d");
+    g.drawImage(img, 0, 0, W, H);
+    let data;
+    try { data = g.getImageData(0, 0, W, H).data; } catch (e) { return { quality: null, hash: Math.floor(Math.random() * 1e6) }; }
+    const gray = new Float32Array(W * H);
+    let sum = 0, hash = 7;
+    for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+      const v = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      gray[p] = v; sum += v;
+      if (p % 5 === 0) hash = (hash * 31 + (v | 0)) % 1000003;
+    }
+    const mean = sum / (W * H);
+    let ls = 0, lq = 0, n = 0;
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+      const p = y * W + x;
+      const l = gray[p - W] + gray[p + W] + gray[p - 1] + gray[p + 1] - 4 * gray[p];
+      ls += l; lq += l * l; n++;
+    }
+    const sharp = n ? lq / n - (ls / n) ** 2 : 0;
+    let quality = null;
+    if (img.naturalWidth < 200 || img.naturalHeight < 150) quality = "The photo is too small. Move closer to the plant and take it again.";
+    else if (mean < 40) quality = "The photo is too dark. Take it again in daylight.";
+    else if (mean > 230) quality = "The photo is too bright. Keep direct sunlight off the leaf.";
+    else if (sharp < 12) quality = "The photo is blurred. Hold the phone steady and focus on the leaf.";
+    return { quality, hash };
+  }
+  function aiFromHash(hash) {
+    const i = hash % PEST_LIST.length;
+    const j = (i + 1 + (hash % (PEST_LIST.length - 1))) % PEST_LIST.length;
+    const conf = 60 + (Math.floor(hash / 7) % 38);
+    return [[PEST_LIST[i], conf], [PEST_LIST[j], Math.max(3, Math.round((100 - conf) * 0.6))]];
+  }
+  function shrink(img, max) {
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const cv = document.createElement("canvas");
+    cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+    cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+    try { return cv.toDataURL("image/jpeg", 0.78); } catch (e) { return null; }
+  }
+
+  /* =====================================================================
+   * Speech (Listen buttons)
+   * =================================================================== */
+  function speak(text, L, englishText) {
+    if (!("speechSynthesis" in window)) { toast("This browser cannot read text aloud."); return; }
+    const synth = window.speechSynthesis;
+    if (synth.speaking) { synth.cancel(); return; }
+    const voices = synth.getVoices();
+    let voice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(L));
+    let say = text, lang = VOICE[L];
+    if (!voice && L !== "en") {
+      toast(`No ${LANG_NAME[L]} voice is installed on this computer, so the English advice is read instead.`);
+      voice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("en"));
+      say = englishText; lang = "en-IN";
+    }
+    const u = new SpeechSynthesisUtterance(say);
+    u.lang = lang; u.rate = 0.95;
+    if (voice) u.voice = voice;
+    synth.speak(u);
+  }
+  function advisoryText(c, L) {
+    const p = PESTS[c.pest];
+    return [p.name[L], `${t("symptoms", L)}: ${p.symptoms[L]}`, `${t("cultural", L)}: ${p.cultural[L]}`, `${t("bio", L)}: ${p.bio[L]}`,
+      `${t("product", L)}: ${p.chem.name}. ${t("dose", L)}: ${p.chem.dose[L]}.`, `${t("safety", L)}: ${t("safetyText", L)}`].join(" ");
+  }
+
+  /* =====================================================================
+   * Toast
+   * =================================================================== */
+  let toastTimer;
+  function toast(msg) {
+    const el = $("#toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 4200);
+  }
+
+  /* =====================================================================
+   * Shells: mobile app frame and web portal
+   * =================================================================== */
+  const clock = () => new Date().toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+  function noteFor(view) { return NOTES[view] || NOTES[SUBVIEWS[view]] || null; }
+
+  function mobileShell(title, body, back) {
+    const role = state.session.role;
+    const tab = SUBVIEWS[state.view] || state.view;
+    const n = noteFor(state.view);
+    return html`<div class="mobile-wrap">
+      <div class="phone">
+        <div class="phone-status" aria-hidden="true"><span>${clock()}</span><span>4G, 86%</span></div>
+        <div class="appbar">
+          ${back ? html`<button class="icon-btn" data-act="go" data-view="${back}" aria-label="Back">${icon("back")}</button>` : ""}
+          <h2 id="view-title" tabindex="-1">${title}</h2>
+        </div>
+        <div class="phone-body">${body}</div>
+        <nav class="tabbar" aria-label="App sections">
+          ${NAV[role].map(([v, label, ic]) => html`<button class="${v === tab ? "on" : ""}" data-act="go" data-view="${v}" ${v === tab ? raw('aria-current="page"') : ""}>${icon(ic)}<span>${label}</span></button>`)}
+        </nav>
+      </div>
+      ${n ? html`<aside class="side-note" aria-label="About this screen">
+        <p class="uc">${ROLES[role].client} for the ${ROLES[role].label.toLowerCase()}</p>
+        <h3>${n.title}</h3>
+        <p>${n.text}</p>
+        <p class="uc">Use case: ${n.uc}, ${n.ref}.</p>
+      </aside>` : ""}
+    </div>`;
+  }
+
+  function portalShell(title, body, actions) {
+    const role = state.session.role;
+    const n = noteFor(state.view);
+    return html`<div class="portal">
+      <nav class="portal-nav" aria-label="Portal sections">
+        ${NAV[role].map(([v, label, ic]) => html`<button class="${v === state.view ? "on" : ""}" data-act="go" data-view="${v}" ${v === state.view ? raw('aria-current="page"') : ""}>${icon(ic)}${label}</button>`)}
+      </nav>
+      <section class="portal-main">
+        <div class="portal-head row between">
+          <div>
+            <h2 id="view-title" tabindex="-1">${title}</h2>
+            ${n ? html`<p class="view-note">${n.text} <span class="uc-tag">Use case: ${n.uc}, ${n.ref}</span></p>` : ""}
+          </div>
+          ${actions || ""}
+        </div>
+        ${body}
+      </section>
+    </div>`;
+  }
+
+  function langSwitch() {
+    return html`<div class="lang-switch" role="group" aria-label="Language">
+      ${LANGS.map(([k, name]) => html`<button data-act="lang" data-l="${k}" lang="${k}" class="${k === state.lang ? "on" : ""}" aria-pressed="${k === state.lang}">${name}</button>`)}
+    </div>`;
+  }
+
+  function journey(c) {
+    const cls = (s) => (s === "Image Rejected" ? "st-rej" : s === "Expert Review" || s === "Lab Testing" ? "st-wait" : "");
+    const ahead = NEXT_PATH[c.status] || [];
+    return html`<ol class="journey">
+      ${c.history.map((h, i) => html`<li class="${i === c.history.length - 1 ? "now" : "done"} ${cls(h.s)}"><span class="dot"></span><div><strong>${STATE_LABEL[h.s]}</strong><span>${fmtDateTime(h.t)}. ${h.note || ""}</span></div></li>`)}
+      ${ahead.map((s) => html`<li class="todo"><span class="dot"></span><div><strong>${STATE_LABEL[s]}</strong><span>Next</span></div></li>`)}
+    </ol>`;
+  }
+
+  function ring(conf) {
+    const r = 30, len = 2 * Math.PI * r, col = conf >= 80 ? "#1e7d47" : "#9a5207";
+    return html`<svg class="ring" width="78" height="78" viewBox="0 0 78 78" role="img" aria-label="AI confidence ${conf} percent">
+      <circle cx="39" cy="39" r="${r}" fill="none" stroke="#e6ece8" stroke-width="8"/>
+      <circle cx="39" cy="39" r="${r}" fill="none" stroke="${col}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(len * conf) / 100} ${len}" transform="rotate(-90 39 39)"/>
+      <text x="39" y="45" text-anchor="middle">${conf}%</text>
+    </svg>`;
+  }
+
+  /* =====================================================================
+   * Login
+   * =================================================================== */
+  function viewLogin() {
+    const sel = state.loginRole || "farmer";
+    return html`<section class="login">
+      <div class="intro">
+        <h1 class="display">Spot crop diseases and pests early, and treat them safely.</h1>
+        <p class="lead">This is the user interface for our problem statement, <strong>early detection and management of crop diseases and pest infestations</strong>. A farmer photographs a sick plant and an AI model names the pest or disease. Experts check the cases the AI is unsure about, and farmers in the area are warned before an outbreak spreads.</p>
+        <h2>What you can try here</h2>
+        <ul class="feature-list">
+          <li>${icon("camera")}<span><strong>Photo diagnosis</strong> with a confidence score. Below 80%, the case goes to an agri expert.</span></li>
+          <li>${icon("leaf")}<span><strong>IPM advice</strong> with a safe product and dose, in English, Kannada or Hindi, and read aloud.</span></li>
+          <li>${icon("cloud")}<span><strong>Early warnings</strong> worked out from the weather forecast and pest-trap counts.</span></li>
+          <li>${icon("flask")}<span><strong>Lab referrals and follow-up visits</strong> until the problem is solved.</span></li>
+          <li>${icon("map")}<span><strong>A hotspot map and dashboard</strong> for agriculture officers.</span></li>
+          <li>${icon("refresh")}<span><strong>An AI model that improves</strong> from cases confirmed in the field.</span></li>
+        </ul>
+        <p class="demo-note">College OOM mini project prototype. It runs entirely in this browser: the AI results, weather and SMS alerts are simulated, and nothing is sent anywhere. Log in as each role to follow one case from photo to closure.</p>
+      </div>
+      <form class="panel login-card" data-form="login" novalidate>
+        <h2 id="view-title" tabindex="-1">Log in</h2>
+        <label class="field">Log in as
+          <select name="role" data-change="loginRole">
+            ${Object.entries(ROLES).map(([k, r]) => html`<option value="${k}" ${k === sel ? raw("selected") : ""}>${r.label}</option>`)}
+          </select>
+        </label>
+        <p class="hint" id="role-hint">${ROLES[sel].desc}</p>
+        <label class="field">Mobile number
+          <input name="phone" inputmode="tel" autocomplete="off" value="${ROLES[sel].phone}" aria-describedby="login-err">
+        </label>
+        <label class="field">Password
+          <input name="password" type="password" autocomplete="off" value="demo">
+        </label>
+        <label class="field">Language for advice and alerts
+          <select name="lang">${LANGS.map(([k, name]) => html`<option value="${k}" ${k === state.lang ? raw("selected") : ""}>${name} (${LANG_NAME[k]})</option>`)}</select>
+        </label>
+        <p class="field"><span class="err" id="login-err" role="alert">${state.loginError || ""}</span></p>
+        <button class="btn primary block" type="submit">Log in</button>
+        <p class="hint">Demo accounts: the number for each role is filled in for you and any password works.</p>
+        <button class="btn secondary small" type="button" data-act="reset">Reset demo data</button>
+      </form>
+    </section>`;
+  }
+
+  /* =====================================================================
+   * Farmer screens (mobile app)
+   * =================================================================== */
+  function viewFarmerHome() {
+    const f = state.farm, st = stageFor(f.crop, f.sowing), L = state.lang;
+    const alerts = farmerAlerts();
+    const top = alerts.find((a) => a.type === "risk" && Date.parse(a.at) > now() - 3 * DAY);
+    const mine = state.cases.filter((c) => c.farmer === ROLES.farmer.user);
+    const active = mine.filter((c) => c.status !== "Resolved" && c.status !== "Image Rejected");
+    const body = html`
+      ${top ? html`<button class="alert-banner" data-act="go" data-view="f-alerts" lang="${L}">
+        <span class="row between"><strong>${pestName(top.pest, L)}</strong><span class="chip ${top.level}">${T[top.level][L]}</span></span>
+        <span class="small muted">${alertText(top, L)}</span>
+      </button>` : ""}
+      <button class="big-action" data-act="go" data-view="f-diagnose">${icon("camera")}<span><strong>Diagnose a crop</strong><span>Take or upload a photo of the sick plant</span></span></button>
+      <div class="menu-rows">
+        <button data-act="go" data-view="f-cases">${icon("list")}<span class="grow">My cases</span><span class="chip plain">${active.length} open</span></button>
+        <button data-act="go" data-view="f-alerts">${icon("bell")}<span class="grow">Alerts and advice</span><span class="chip plain">${alerts.length}</span></button>
+        <button data-act="go" data-view="f-farm">${icon("sprout")}<span class="grow">My farm</span><span class="small muted">${f.crop}</span></button>
+      </div>
+      <section class="card">
+        <h3>My farm</h3>
+        <dl class="facts">
+          <div><dt>Crop</dt><dd>${f.crop}, ${f.variety}</dd></div>
+          <div><dt>Crop stage</dt><dd>${st ? `${st.stage}, day ${st.day}` : "Unknown"}</dd></div>
+          <div><dt>Soil</dt><dd>${f.soil}</dd></div>
+          <div><dt>Taluk</dt><dd>${f.taluk}</dd></div>
+        </dl>
+      </section>`;
+    return mobileShell(`Hello, ${ROLES.farmer.user.split(" ")[0]}`, body);
+  }
+
+  function viewDiagnose() {
+    const role = state.session.role;
+    const worker = role === "worker";
+    const run = state.diag[role];
+    if (run) return mobileShell(run.phase === "running" ? "Diagnosing" : "Diagnosis result", diagResult(run, worker));
+    const d = state.draft[role] || {};
+    const has = !!(d.sample || d.data);
+    const taluk = worker ? d.taluk || "Kolar" : state.farm.taluk;
+    const loc = worker ? TALUKS[taluk] : state.farm;
+    const retake = d.retakeOf ? caseById(d.retakeOf) : null;
+    const body = html`
+      ${retake ? html`<p class="card small">Retaking the photo for case <strong>${retake.id}</strong>. The case goes back to <em>Submitted</em> when you upload again.</p>` : ""}
+      <div class="photo-box">
+        ${has ? photo(d.sample ? { sample: d.sample } : { data: d.data }) : html`<div class="empty">${icon("camera")}<span>No photo yet. Take one or pick a sample below.</span></div>`}
+        <span class="gps-tag">${icon("pin")}${loc.lat.toFixed(4)}° N, ${loc.lon.toFixed(4)}° E</span>
+      </div>
+      <label class="btn secondary block file-btn">${icon("upload")}Take or upload a photo<input type="file" accept="image/*" capture="environment" data-change="photo" aria-label="Take or upload a crop photo"></label>
+      <div>
+        <p class="small muted" style="margin-bottom:6px">No photo at hand? Try a sample:</p>
+        <div class="samples">
+          ${Object.entries(SAMPLES).map(([k, s]) => html`<button class="sample ${d.sample === k ? "on" : ""}" data-act="sample" data-k="${k}" aria-pressed="${d.sample === k}" title="${s.label}">${sampleSvg(k, false)}<span>${s.short}</span></button>`)}
+        </div>
+      </div>
+      ${worker ? html`<div class="stack">
+        <label class="field">Farmer's name<input id="w-farmer" data-change="draftField" data-f="farmer" value="${d.farmer || ""}" placeholder="For example, Venkatesh R"></label>
+        <label class="field">Taluk<select data-change="draftField" data-f="taluk">${TALUK_LIST.map((k) => html`<option ${k === taluk ? raw("selected") : ""}>${k}</option>`)}</select></label>
+      </div>` : ""}
+      <button class="btn primary block" data-act="diagnose" ${has ? "" : raw("disabled")}>Upload and diagnose</button>
+      <p class="hint">The AI model is simulated in this prototype. A real photo still goes through a real quality check (too dark, too bright or blurred).</p>`;
+    return mobileShell("Diagnose a crop", body);
+  }
+
+  function diagResult(run, worker) {
+    const c = caseById(run.caseId);
+    const steps = ["Uploading the photo with its GPS location", "Checking the image quality", "Running the AI model", "Saving the diagnosis"];
+    if (run.phase === "running") {
+      return html`<div class="photo-box">${photo(c.image)}</div>
+        <ol class="steps" aria-live="polite">
+          ${steps.map((s, i) => html`<li class="${i < run.at ? "done" : i === run.at ? "now" : ""}"><span class="mark">${i < run.at ? icon("check") : ""}</span>${s}</li>`)}
+        </ol>`;
+    }
+    const again = html`<button class="btn secondary block" data-act="newDiag">Diagnose another photo</button>`;
+    if (run.outcome === "rejected") {
+      return html`<div class="photo-box">${photo(c.image)}</div>
+        <section class="card result">
+          <div class="row between"><h3>Photo not clear enough</h3>${statusChip(c.status)}</div>
+          <p>${run.reason}</p>
+          <p class="small muted">Case ${c.id} is waiting for a new photo.</p>
+        </section>
+        <button class="btn primary block" data-act="retake">Retake the photo</button>`;
+    }
+    const p = PESTS[c.pest];
+    if (run.outcome === "review") {
+      return html`<section class="card result">
+          <div class="result-head">${ring(c.conf)}<div><p class="small muted">Best guess</p><h3>${p.name.en}</h3><p class="small"><em>${p.sci}</em></p></div></div>
+          <p>The AI is ${c.conf}% sure, which is below 80%. An agri expert will check case <strong>${c.id}</strong>, and ${worker ? "the farmer" : "you"} will get an alert with the advice.</p>
+          ${statusChip(c.status)}
+        </section>
+        ${worker ? "" : html`<button class="btn primary block" data-act="go" data-view="f-case" data-id="${c.id}">Follow this case</button>`}
+        ${again}`;
+    }
+    return html`<section class="card result">
+        <div class="result-head">${ring(c.conf)}<div><h3>${p.name.en}</h3><p class="small"><em>${p.sci}</em>. ${p.type}.</p></div></div>
+        <p>The AI is ${c.conf}% sure, so the result was accepted. The IPM advice has been sent to ${worker ? `${c.farmer} in ${LANG_NAME[userLang(c.farmer)]}` : "you"}.</p>
+        <div class="row">${statusChip(c.status)}<span class="small muted">Case ${c.id}</span></div>
+      </section>
+      ${worker ? html`<section class="card"><h3>Advice sent</h3><dl class="facts"><div><dt>Product</dt><dd>${p.chem.name}</dd></div><div><dt>Dose</dt><dd>${p.chem.dose.en}</dd></div></dl></section>`
+        : html`<button class="btn primary block" data-act="go" data-view="f-advisory" data-id="${c.id}">Read the advice</button>`}
+      ${again}`;
+  }
+  function userLang(name) { const u = state.users.find((x) => x.name === name); return u ? u.lang : "kn"; }
+
+  async function runDiagnosis() {
+    const role = state.session.role;
+    const worker = role === "worker";
+    const d = state.draft[role] || {};
+    if (state.busy || !(d.sample || d.data)) return;
+    state.busy = true;
+    const taluk = worker ? d.taluk || "Kolar" : state.farm.taluk;
+    const farmer = worker ? (d.farmer || "").trim() || "Walk-in farmer" : ROLES.farmer.user;
+    const image = d.sample ? { sample: d.sample } : { data: d.data };
+    let c = d.retakeOf ? caseById(d.retakeOf) : null;
+    if (c) { c.image = image; }
+    else {
+      const base = worker ? TALUKS[taluk] : state.farm;
+      const jitter = worker ? () => (Math.random() - 0.5) * 0.03 : () => 0;
+      c = { id: "D-" + state.nextCase++, farmer, crop: worker ? (d.sample === "thrips" ? "Chilli" : "Tomato") : state.farm.crop, taluk,
+        lat: +(base.lat + jitter()).toFixed(4), lon: +(base.lon + jitter()).toFixed(4), created: iso(now()), image, ai: [], pest: null, conf: 0,
+        status: "Submitted", history: [], followUps: [], lab: null, by: null };
+      state.cases.unshift(c);
+    }
+    pushState(c, "Submitted", d.retakeOf ? "New photo uploaded with GPS location" : "Photo uploaded with GPS location");
+    state.diag[role] = { caseId: c.id, at: 0, phase: "running" };
+    render();
+    await sleep(500);
+    state.diag[role].at = 1;
+    pushState(c, "Analyzing", "Checking the image and running the AI model");
+    render();
+    await sleep(650);
+    const quality = d.sample ? SAMPLES[d.sample].quality : d.quality;
+    if (quality) {
+      pushState(c, "Image Rejected", quality);
+      state.diag[role] = { caseId: c.id, phase: "done", outcome: "rejected", reason: quality };
+      state.draft[role] = { retakeOf: c.id, farmer: d.farmer, taluk: d.taluk };
+      state.busy = false; save(); render();
+      return;
+    }
+    state.diag[role].at = 2; render();
+    await sleep(800);
+    const ai = d.sample ? SAMPLES[d.sample].ai : d.ai;
+    c.ai = ai.map(([p, conf]) => ({ p, conf }));
+    c.pest = ai[0][0]; c.conf = ai[0][1];
+    state.diag[role].at = 3; render();
+    await sleep(400);
+    let outcome;
+    if (c.conf >= 80) {
+      pushState(c, "Diagnosed", `AI result: ${pestName(c.pest)} (${c.conf}%)`);
+      pushState(c, "Under Treatment", "IPM advisory sent to the farmer");
+      addAlert({ type: "advisory", caseId: c.id, pest: c.pest, taluk: c.taluk });
+      outcome = "diagnosed";
+    } else {
+      pushState(c, "Expert Review", `The AI is ${c.conf}% sure, so an agri expert will check it`);
+      addAlert({ type: "review", caseId: c.id, taluk: c.taluk });
+      outcome = "review";
+    }
+    state.diag[role] = { caseId: c.id, phase: "done", outcome };
+    state.draft[role] = worker ? { taluk: d.taluk } : {};
+    state.busy = false;
+    save(); render();
+  }
+
+  function viewFarmerCases() {
+    const mine = state.cases.filter((c) => c.farmer === ROLES.farmer.user).sort((a, b) => Date.parse(b.created) - Date.parse(a.created));
+    const body = mine.length ? html`<div class="case-list">
+      ${mine.map((c) => html`<button class="case-row" data-act="go" data-view="f-case" data-id="${c.id}">
+        <span class="thumb">${photo(c.image, false)}</span>
+        <span class="grow"><strong>${c.status === "Image Rejected" ? "Photo not clear" : c.status === "Expert Review" || c.status === "Lab Testing" ? "Waiting for the expert" : pestName(c.pest)}</strong><span class="small muted">${c.id}, ${ago(c.created)}</span></span>
+        ${statusChip(c.status)}
+      </button>`)}
+    </div>` : html`<p class="empty-state">No cases yet. Diagnose a crop to start one.</p>`;
+    return mobileShell("My cases", body);
+  }
+
+  function viewFarmerCase() {
+    const c = caseById(state.viewId);
+    if (!c) return viewFarmerCases();
+    const known = c.pest && !["Expert Review", "Lab Testing", "Image Rejected", "Submitted", "Analyzing"].includes(c.status);
+    const body = html`
+      <div class="photo-box">${photo(c.image)}</div>
+      <section class="card">
+        <div class="row between"><h3 style="margin:0">${known ? pestName(c.pest) : c.status === "Image Rejected" ? "Photo not clear" : "Waiting for the expert"}</h3>${statusChip(c.status)}</div>
+        <dl class="facts" style="margin-top:10px">
+          <div><dt>Case</dt><dd>${c.id}</dd></div>
+          <div><dt>Crop</dt><dd>${c.crop}</dd></div>
+          ${c.pest ? html`<div><dt>AI result</dt><dd>${pestName(c.ai[0] ? c.ai[0].p : c.pest)} (${c.ai[0] ? c.ai[0].conf : c.conf}%)</dd></div>` : ""}
+          ${c.by ? html`<div><dt>Checked by</dt><dd>${c.by}</dd></div>` : ""}
+          <div><dt>Location</dt><dd>${c.lat.toFixed(4)}, ${c.lon.toFixed(4)}</dd></div>
+        </dl>
+      </section>
+      ${known ? html`<button class="btn primary block" data-act="go" data-view="f-advisory" data-id="${c.id}">Read the advice</button>` : ""}
+      ${c.status === "Image Rejected" ? html`<button class="btn primary block" data-act="retakeCase" data-id="${c.id}">Retake the photo</button>` : ""}
+      <section class="card"><h3>Case journey</h3>${journey(c)}</section>`;
+    return mobileShell(`Case ${c.id}`, body, "f-cases");
+  }
+
+  function viewAdvisory() {
+    const c = caseById(state.viewId);
+    if (!c || !c.pest) return viewFarmerCases();
+    const L = state.lang, p = PESTS[c.pest];
+    const body = html`
+      <div class="row between">${langSwitch()}<button class="btn secondary small" data-act="speakAdvice" data-id="${c.id}">${icon("speaker")}<span lang="${L}">${t("listen")}</span></button></div>
+      <article class="advisory" lang="${L}">
+        <header><h3>${p.name[L]}</h3><p class="small muted"><em lang="la">${p.sci}</em>. ${c.crop}, ${c.id}.</p></header>
+        <section><h4>${t("symptoms")}</h4><p>${p.symptoms[L]}</p></section>
+        <section><h4>${t("cultural")}</h4><p>${p.cultural[L]}</p></section>
+        <section><h4>${t("bio")}</h4><p>${p.bio[L]}</p></section>
+        <section class="chem"><h4>${t("chem")}</h4>
+          <dl class="facts">
+            <div><dt>${t("product")}</dt><dd lang="en">${p.chem.name}</dd></div>
+            <div><dt>${t("dose")}</dt><dd>${p.chem.dose[L]}</dd></div>
+            <div><dt>${t("wait")}</dt><dd>${t("waitVal")}</dd></div>
+          </dl>
+        </section>
+        <section class="safety"><h4>${icon("alert")}${t("safety")}</h4><p>${t("safetyText")}</p></section>
+      </article>
+      <p class="hint">Sample advice for this prototype. A real system must use the agriculture department's approved list of products and doses.</p>`;
+    return mobileShell("IPM advice", body, "f-case&" + c.id);
+  }
+
+  function viewAlerts() {
+    const L = state.lang;
+    const list = farmerAlerts();
+    const label = (a) => (a.type === "risk" ? T[a.level][L] : T[a.type][L]);
+    const cls = (a) => (a.type === "risk" ? a.level : a.type);
+    const chip = (a) => (a.type === "risk" ? a.level : a.type === "advisory" || a.type === "resolved" ? "low" : "medium");
+    const body = html`
+      ${langSwitch()}
+      ${list.length ? list.map((a) => html`<article class="alert-item ${cls(a)}">
+        <div class="row between"><span class="chip ${chip(a)}" lang="${L}">${label(a)}</span><span class="small muted">${ago(a.at)}</span></div>
+        <p lang="${L}">${alertText(a, L)}</p>
+        <div class="row">
+          <button class="btn secondary small" data-act="speakAlert" data-id="${a.id}">${icon("speaker")}<span lang="${L}">${t("listen")}</span></button>
+          ${a.type === "advisory" && caseById(a.caseId) ? html`<button class="btn secondary small" data-act="go" data-view="f-advisory" data-id="${a.caseId}"><span lang="${L}">${t("openAdvice")}</span></button>` : ""}
+        </div>
+      </article>`) : html`<p class="empty-state">No alerts for your taluk right now.</p>`}`;
+    return mobileShell("Alerts and advice", body);
+  }
+
+  function viewFarm() {
+    const f = state.farm, st = stageFor(f.crop, f.sowing);
+    const body = html`<form class="stack" data-form="farm" novalidate>
+      <label class="field">Crop<select name="crop" data-change="farmStage">${Object.keys(STAGES).map((k) => html`<option ${k === f.crop ? raw("selected") : ""}>${k}</option>`)}</select></label>
+      <label class="field">Variety<input name="variety" value="${f.variety}"><span class="err" data-err="variety"></span></label>
+      <label class="field">Sowing date<input type="date" name="sowing" max="${dateInput(now())}" value="${f.sowing}" data-change="farmStage"><span class="err" data-err="sowing"></span></label>
+      <label class="field">Soil type<select name="soil">${["Red loamy", "Black cotton", "Sandy loam", "Laterite"].map((k) => html`<option ${k === f.soil ? raw("selected") : ""}>${k}</option>`)}</select></label>
+      <label class="field">Area in acres<input name="area" inputmode="decimal" value="${f.area}"><span class="err" data-err="area"></span></label>
+      <div class="card" style="background:var(--leaf-0)">
+        <dl class="facts">
+          <div><dt>Crop stage (worked out)</dt><dd id="stage-preview">${st ? `${st.stage}, day ${st.day}` : "Check the sowing date"}</dd></div>
+          <div><dt>Farm location</dt><dd id="farm-loc">${f.lat.toFixed(4)}, ${f.lon.toFixed(4)}</dd></div>
+        </dl>
+        <button class="btn secondary small" type="button" data-act="geo" style="margin-top:10px">${icon("pin")}Use my current location</button>
+      </div>
+      <button class="btn primary block" type="submit">Save farm profile</button>
+    </form>`;
+    return mobileShell("My farm", body);
+  }
+
+  /* =====================================================================
+   * Extension worker screens (mobile app)
+   * =================================================================== */
+  function viewTraps() {
+    const list = state.readings.slice(0, 8);
+    const body = html`
+      <form class="card stack" data-form="trap" novalidate>
+        <h3 style="margin:0">Enter a pest-trap count</h3>
+        <label class="field">Trap<select name="trap">${Object.entries(TRAPS).map(([k, tk]) => html`<option value="${k}">${k} (${tk})</option>`)}</select></label>
+        <label class="field">Pest<select name="pest">${TRAP_PESTS.map((p) => html`<option value="${p}">${pestName(p)} (threshold ${THRESHOLD[p]})</option>`)}</select></label>
+        <label class="field">Count today<input name="count" inputmode="numeric" placeholder="Number of insects in the trap"><span class="err" data-err="count"></span></label>
+        <button class="btn primary block" type="submit">Submit reading</button>
+      </form>
+      <button class="btn secondary block" data-act="iot">${icon("cpu")}Simulate an IoT sensor reading</button>
+      <section class="card">
+        <h3>Latest readings</h3>
+        ${list.map((r) => html`<div class="row between" style="padding:7px 0;border-bottom:1px dashed var(--line)">
+          <span><strong>${r.count}</strong> ${pestName(r.pest).toLowerCase()} at ${r.trap}<br><span class="small muted">${r.src}, ${ago(r.at)}</span></span>
+          ${r.flagged ? html`<span class="chip high">Area flagged</span>` : html`<span class="chip low">Below threshold</span>`}
+        </div>`)}
+      </section>`;
+    return mobileShell("Trap and sensor data", body);
+  }
+
+  function viewFollowups() {
+    const due = state.cases.filter((c) => c.status === "Under Treatment").sort((a, b) => Date.parse(lastAt(a)) - Date.parse(lastAt(b)));
+    const selId = state.sel["w-followups"];
+    const c = due.find((x) => x.id === selId);
+    let body;
+    if (c) {
+      body = html`
+        <section class="card">
+          <div class="row between"><h3 style="margin:0">${c.id}, ${c.farmer}</h3>${statusChip(c.status)}</div>
+          <p class="small muted">${c.crop} in ${c.taluk}. ${pestName(c.pest)}. Advice sent ${ago(lastAt(c))}.</p>
+        </section>
+        <form class="card stack" data-form="followup" novalidate>
+          <input type="hidden" name="id" value="${c.id}">
+          <label class="field">What did you see on the farm?<textarea name="outcome" placeholder="For example, no new spots after two sprays"></textarea><span class="err" data-err="outcome"></span></label>
+          <fieldset><legend>Is the problem solved?</legend>
+            <label class="choice"><input type="radio" name="solved" value="yes" checked> Yes, close the case</label>
+            <label class="choice"><input type="radio" name="solved" value="no"> No, it has not improved</label>
+          </fieldset>
+          <button class="btn primary block" type="submit">Save visit</button>
+        </form>
+        <button class="btn secondary block" data-act="sel" data-key="w-followups" data-id="">Back to the list</button>`;
+    } else {
+      body = due.length ? html`<p class="small muted">Farms to visit, oldest advice first.</p><div class="case-list">
+        ${due.map((x) => html`<button class="case-row" data-act="sel" data-key="w-followups" data-id="${x.id}">
+          <span class="thumb">${photo(x.image, false)}</span>
+          <span class="grow"><strong>${x.farmer}</strong><span class="small muted">${x.id}, ${pestName(x.pest).toLowerCase()}, ${x.taluk}</span></span>
+          <span class="small muted">${ago(lastAt(x))}</span>
+        </button>`)}</div>` : html`<p class="empty-state">No follow-up visits are due.</p>`;
+    }
+    return mobileShell("Follow-up visits", body);
+  }
+  const lastAt = (c) => (c.history.length ? c.history[c.history.length - 1].t : c.created);
+
+  /* =====================================================================
+   * Agri expert screens (web portal)
+   * =================================================================== */
+  function viewPending() {
+    const list = state.cases.filter((c) => c.status === "Expert Review").sort((a, b) => Date.parse(a.created) - Date.parse(b.created));
+    const c = list.find((x) => x.id === state.sel["e-pending"]) || list[0];
+    if (!c) return portalShell("Pending cases", html`<p class="empty-state">No cases are waiting. New cases appear here when the AI is less than 80% sure.</p>`);
+    const labPest = c.lab && c.lab.result ? c.lab.result.pest : null;
+    const body = html`<div class="split">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Case</th><th scope="col">AI suggestion</th><th scope="col">Taluk</th><th scope="col">Received</th></tr></thead>
+          <tbody>
+            ${list.map((x) => html`<tr class="${x.id === c.id ? "sel" : ""}">
+              <td><button class="link" data-act="sel" data-key="e-pending" data-id="${x.id}">${x.id}</button><br><span class="small muted">${x.crop}</span></td>
+              <td>${pestName(x.ai[0] && x.ai[0].p)} <span class="chip ${x.ai[0] && x.ai[0].conf < 60 ? "high" : "medium"}">${x.ai[0] ? x.ai[0].conf : "?"}%</span></td>
+              <td>${x.taluk}</td><td>${ago(x.created)}</td>
+            </tr>`)}
+          </tbody>
+        </table>
+      </div>
+      <section class="panel detail" aria-label="Case ${c.id}">
+        <div class="row between"><h3>Case ${c.id}, ${c.crop}</h3>${statusChip(c.status)}</div>
+        <div class="photo-box">${photo(c.image)}</div>
+        <dl class="facts">
+          <div><dt>Farmer</dt><dd>${c.farmer}, ${c.taluk}</dd></div>
+          <div><dt>Location</dt><dd>${c.lat.toFixed(4)}, ${c.lon.toFixed(4)}</dd></div>
+          ${c.lab && c.lab.result ? html`<div><dt>Lab result</dt><dd>${pestName(c.lab.result.pest)}: ${c.lab.result.note}</dd></div>` : ""}
+        </dl>
+        <div class="ai-bars">
+          ${c.ai.map((a, i) => html`<div class="bar-row"><span>${i === 0 ? "AI's first choice" : "Second choice"}: ${pestName(a.p)}</span><strong>${a.conf}%</strong><span class="bar"><i class="${a.conf < 80 ? "amber" : ""}" style="width:${a.conf}%"></i></span></div>`)}
+        </div>
+        <form class="stack" data-form="validate" novalidate>
+          <input type="hidden" name="id" value="${c.id}">
+          <fieldset><legend>Your decision</legend>
+            <label class="choice"><input type="radio" name="decision" value="confirm" ${labPest && labPest !== c.ai[0].p ? "" : raw("checked")}> Confirm the AI result: ${pestName(c.ai[0].p)}</label>
+            <label class="choice"><input type="radio" name="decision" value="correct" ${labPest && labPest !== c.ai[0].p ? raw("checked") : ""}> Correct it to
+              <select name="pest" aria-label="Correct diagnosis" style="width:auto">${PEST_LIST.map((p) => html`<option value="${p}" ${p === (labPest || (c.ai[1] && c.ai[1].p)) ? raw("selected") : ""}>${pestName(p)}</option>`)}</select></label>
+          </fieldset>
+          <label class="field">Remarks for the farmer's record<textarea name="remarks" placeholder="For example, concentric rings are clearly visible"></textarea></label>
+          <div class="row">
+            <button class="btn primary" type="submit" name="action" value="confirm">Save diagnosis and send advice</button>
+          </div>
+          <div class="row" style="border-top:1px solid var(--line);padding-top:12px">
+            <label class="field" style="flex:1">Not sure? Send a sample to
+              <select name="lab">${LABS.map((l) => html`<option>${l}</option>`)}</select></label>
+            <button class="btn warn" type="submit" name="action" value="lab" style="align-self:end">${icon("flask")}Send to lab</button>
+          </div>
+        </form>
+        <section><h4 style="margin-bottom:8px">Case journey</h4>${journey(c)}</section>
+      </section>
+    </div>`;
+    return portalShell("Pending cases", body);
+  }
+
+  function viewLab() {
+    const list = state.cases.filter((c) => c.status === "Lab Testing");
+    const c = list.find((x) => x.id === state.sel["e-lab"]) || list[0];
+    const body = list.length ? html`<div class="split">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Case</th><th scope="col">AI suggestion</th><th scope="col">Lab</th><th scope="col">Sent</th></tr></thead>
+          <tbody>${list.map((x) => html`<tr class="${x.id === c.id ? "sel" : ""}"><td><button class="link" data-act="sel" data-key="e-lab" data-id="${x.id}">${x.id}</button><br><span class="small muted">${x.lab.id}</span></td><td>${pestName(x.ai[0].p)} (${x.ai[0].conf}%)</td><td>${x.lab.name}</td><td>${ago(x.lab.sent)}</td></tr>`)}</tbody>
+        </table>
+      </div>
+      <form class="panel stack" data-form="labResult" novalidate>
+        <h3>Record the lab result for ${c.id}</h3>
+        <input type="hidden" name="id" value="${c.id}">
+        <div class="photo-box" style="aspect-ratio:16/9">${photo(c.image)}</div>
+        <label class="field">The lab found<select name="pest">${PEST_LIST.map((p) => html`<option value="${p}" ${p === c.ai[0].p ? raw("selected") : ""}>${pestName(p)}</option>`)}</select></label>
+        <label class="field">Lab notes<textarea name="note" placeholder="For example, confirmed by culture test"></textarea></label>
+        <button class="btn primary" type="submit">Save result and return the case to me</button>
+      </form>
+    </div>` : html`<p class="empty-state">No cases are at a lab. Use "Send to lab" on a pending case to refer one.</p>`;
+    return portalShell("Lab referrals", body);
+  }
+
+  /* =====================================================================
+   * Agriculture officer screens (web portal)
+   * =================================================================== */
+  const MAP = { w: 640, h: 440, lon0: 77.82, lon1: 78.52, lat0: 12.86, lat1: 13.47 };
+  const mx = (lon) => +(((lon - MAP.lon0) / (MAP.lon1 - MAP.lon0)) * MAP.w).toFixed(1);
+  const my = (lat) => +(((MAP.lat1 - lat) / (MAP.lat1 - MAP.lat0)) * MAP.h).toFixed(1);
+  // Rough district outline (schematic, not survey data).
+  const OUTLINE = [[13.44, 77.96], [13.47, 78.06], [13.45, 78.16], [13.47, 78.24], [13.42, 78.31], [13.38, 78.4], [13.3, 78.44], [13.24, 78.5], [13.15, 78.49], [13.08, 78.46], [13.0, 78.44], [12.94, 78.38], [12.89, 78.3], [12.88, 78.21], [12.91, 78.13], [12.9, 78.04], [12.94, 77.95], [12.99, 77.88], [13.06, 77.85], [13.14, 77.87], [13.22, 77.86], [13.3, 77.9], [13.37, 77.92]];
+  const km = (a, b) => Math.hypot((a.lat - b.lat) * 111, (a.lon - b.lon) * 108);
+  function hotspots(pts) {
+    const used = new Set(), out = [];
+    const order = pts.map((p) => ({ p, n: pts.filter((q) => km(p, q) <= 5).length })).sort((a, b) => b.n - a.n);
+    for (const { p } of order) {
+      if (used.has(p.id)) continue;
+      const members = pts.filter((q) => !used.has(q.id) && km(p, q) <= 5);
+      if (members.length < 3) continue;
+      members.forEach((m) => used.add(m.id));
+      out.push({ lat: members.reduce((s, m) => s + m.lat, 0) / members.length, lon: members.reduce((s, m) => s + m.lon, 0) / members.length, n: members.length, taluk: p.taluk });
+    }
+    return out;
+  }
+  const dotClass = (s) => (s === "Resolved" ? "dot-done" : s === "Expert Review" || s === "Lab Testing" ? "dot-wait" : "dot-active");
+
+  function viewDashboard() {
+    const since = now() - 7 * DAY;
+    const recent = state.cases.filter((c) => Date.parse(c.created) >= since && c.status !== "Image Rejected");
+    const pts = state.cases.filter((c) => c.status !== "Image Rejected" && c.pest && Date.parse(c.created) >= now() - 30 * DAY);
+    const spots = hotspots(pts);
+    const counts = {};
+    pts.forEach((c) => (counts[c.pest] = (counts[c.pest] || 0) + 1));
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    const maxCount = top.length ? top[0][1] : 1;
+    const kpi = [
+      [recent.length, "New cases in the last 7 days"],
+      [state.cases.filter((c) => c.status === "Under Treatment").length, "Farms under treatment"],
+      [state.cases.filter((c) => c.status === "Expert Review" || c.status === "Lab Testing").length, "Waiting for an expert or a lab"],
+      [state.alerts.filter((a) => a.type === "risk" && a.level === "high" && Date.parse(a.at) >= since).length, "High-risk alerts sent this week"],
+    ];
+    const body = html`
+      <div class="kpis">${kpi.map(([n, l]) => html`<div class="kpi"><b>${n}</b><span>${l}</span></div>`)}</div>
+      <div class="split">
+        <section class="panel map-wrap">
+          <div class="row between"><h3>Hotspot map, Kolar district</h3><span class="small muted">Cases from the last 30 days</span></div>
+          <svg viewBox="0 0 ${MAP.w} ${MAP.h}" role="img" aria-label="Schematic map of Kolar district with ${pts.length} cases and ${spots.length} hotspots">
+            <rect width="${MAP.w}" height="${MAP.h}" rx="8" fill="#e8f0e9"/>
+            <polygon points="${OUTLINE.map(([la, lo]) => `${mx(lo)},${my(la)}`).join(" ")}" fill="#f8fbf7" stroke="#8fb39a" stroke-width="2"/>
+            ${spots.map((s) => html`<circle class="spot" cx="${mx(s.lon)}" cy="${my(s.lat)}" r="${Math.min(62, 30 + s.n * 3)}"><title>Hotspot near ${s.taluk}: ${s.n} cases within 5 km</title></circle>`)}
+            ${TALUK_LIST.map((k) => html`<text class="map-label" x="${mx(TALUKS[k].lon)}" y="${my(TALUKS[k].lat) - 40}">${k}</text>`)}
+            ${pts.map((c) => html`<circle class="${dotClass(c.status)}" cx="${mx(c.lon)}" cy="${my(c.lat)}" r="6" stroke="#fff" stroke-width="1.5"><title>${c.id}: ${pestName(c.pest)}, ${STATE_LABEL[c.status]}</title></circle>`)}
+          </svg>
+          <div class="legend"><span><i style="background:var(--high)"></i>Active case</span><span><i style="background:var(--med)"></i>With expert or lab</span><span><i style="background:var(--low)"></i>Resolved</span><span><i style="background:none;border:1.5px dashed var(--high)"></i>Hotspot: 3 or more cases within 5 km</span></div>
+          <p class="hint" style="margin-top:6px">Schematic map for the prototype. Hover a dot to see the case.</p>
+        </section>
+        <div class="stack">
+          <section class="panel">
+            <h3 style="margin-bottom:10px">Most reported problems</h3>
+            <div class="ai-bars">${top.map(([p, n]) => html`<div class="bar-row"><span>${pestName(p)}</span><strong>${n}</strong><span class="bar"><i style="width:${(n / maxCount) * 100}%"></i></span></div>`)}</div>
+          </section>
+          <section class="panel">
+            <h3 style="margin-bottom:8px">Hotspots</h3>
+            ${spots.length ? spots.map((s) => html`<p class="row between" style="padding:4px 0"><span>Near ${s.taluk}</span><span class="chip high">${s.n} cases</span></p>`) : html`<p class="muted">No hotspots right now.</p>`}
+          </section>
+        </div>
+      </div>
+      <section>
+        <h3 style="margin-bottom:10px">Latest cases</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th scope="col">Case</th><th scope="col">Farmer</th><th scope="col">Crop</th><th scope="col">Problem</th><th scope="col">Taluk</th><th scope="col">Status</th><th scope="col">Reported</th></tr></thead>
+          <tbody>${state.cases.slice().sort((a, b) => Date.parse(b.created) - Date.parse(a.created)).slice(0, 8).map((c) => html`<tr><td>${c.id}</td><td>${c.farmer}</td><td>${c.crop}</td><td>${c.pest ? pestName(c.pest) : "Not known yet"}</td><td>${c.taluk}</td><td>${statusChip(c.status)}</td><td>${ago(c.created)}</td></tr>`)}</tbody>
+        </table></div>
+      </section>`;
+    return portalShell("Dashboard", body, html`<button class="btn secondary no-print" data-act="print">${icon("printer")}Export report</button>`);
+  }
+
+  function viewForecast() {
+    const rows = TALUK_LIST.map((k) => ({ k, a: assess(k) }));
+    const sent = state.alerts.filter((a) => a.type === "risk").slice(0, 6);
+    const body = html`
+      <div class="row between panel">
+        <p>Last run ${state.lastForecast ? ago(state.lastForecast) : "never"}. Weather is simulated for the prototype.</p>
+        <button class="btn primary" data-act="forecast" ${state.busy ? raw("disabled") : ""}>${icon("refresh")}Run today's forecast</button>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th scope="col">Taluk</th><th scope="col">Temperature</th><th scope="col">Humidity</th><th scope="col">Rain (3 days)</th><th scope="col">Highest trap count</th><th scope="col">Main threat</th><th scope="col">Risk</th></tr></thead>
+        <tbody>${rows.map(({ k, a }) => html`<tr>
+          <td>${k}</td><td>${a.w.t}°C</td><td>${a.w.h}%</td><td>${a.w.r} mm</td>
+          <td>${a.fb || a.th ? `${Math.max(a.fb, a.th)} (${a.fb >= a.th ? pestName("fruit_borer").toLowerCase() : "thrips"})` : "None"}</td>
+          <td>${a.level === "low" ? "None" : pestName(a.pest)}</td>
+          <td><span class="chip ${a.level}">${T[a.level].en}</span></td>
+        </tr>`)}</tbody>
+      </table></div>
+      <details class="rules panel">
+        <summary>How the risk is worked out</summary>
+        <ul>
+          <li>Late blight is high when humidity is 85% or more, the temperature is 15 to 26°C and at least 5 mm of rain is expected. Humidity of 75% or more makes it medium.</li>
+          <li>Fruit borer is high when a pheromone trap catches ${THRESHOLD.fruit_borer} or more moths a day, and medium from 5.</li>
+          <li>Thrips are high when a sticky trap catches ${THRESHOLD.thrips} or more a day. Hot, dry weather (28°C or more, humidity 60% or less) or 6 a day makes it medium.</li>
+          <li>Only a high risk sends an SMS and app alert to every registered farmer in the taluk.</li>
+        </ul>
+      </details>
+      <section>
+        <h3 style="margin-bottom:10px">Alerts sent</h3>
+        ${sent.length ? html`<div class="stack">${sent.map((a) => html`<article class="alert-item ${a.level}"><div class="row between"><strong>${a.taluk}: ${pestName(a.pest)}</strong><span class="small muted">${ago(a.at)}, to ${TALUKS[a.taluk].farmers} farmers</span></div><p class="small">${alertText(a, "en")}</p></article>`)}</div>` : html`<p class="empty-state">No alerts sent yet.</p>`}
+      </section>`;
+    return portalShell("Risk forecast", body);
+  }
+
+  /* =====================================================================
+   * Admin screens (web portal)
+   * =================================================================== */
+  function viewModel() {
+    const m = state.model, run = state.retrain;
+    const steps = ["Collecting confirmed cases", "Retraining the model with the new data", "Testing accuracy on held-back photos", "Comparing with the model in use"];
+    const body = html`
+      <div class="kpis">
+        <div class="kpi"><b>${m.version}</b><span>Model in use</span></div>
+        <div class="kpi"><b>${m.accuracy}%</b><span>Accuracy</span></div>
+        <div class="kpi"><b>${m.newConfirmed.toLocaleString("en-IN")}</b><span>New field-confirmed cases</span></div>
+        <div class="kpi"><b>${ago(m.trained)}</b><span>Last deployed</span></div>
+      </div>
+      <section class="panel stack">
+        <div class="row between"><h3>Retrain the model</h3>
+          <button class="btn primary" data-act="retrain" ${run && run.phase === "running" ? raw("disabled") : m.newConfirmed < 1 ? raw("disabled") : ""}>${icon("refresh")}Retrain model</button></div>
+        ${m.newConfirmed < 1 && !run ? html`<p class="muted">There are no new confirmed cases yet. Cases are added when an extension worker closes them after a follow-up visit.</p>` : ""}
+        ${run ? html`<ol class="steps">${steps.map((s, i) => html`<li class="${run.phase === "done" || i < run.at ? "done" : i === run.at ? "now" : ""}"><span class="mark">${run.phase === "done" || i < run.at ? icon("check") : ""}</span>${s}</li>`)}</ol>` : ""}
+        ${run && run.phase === "done" ? html`<p class="card" style="background:${run.deployed ? "var(--low-bg)" : "var(--med-bg)"}">${run.deployed ? `Accuracy improved from ${run.old}% to ${run.acc}%, so ${run.v} is now deployed.` : `The new model scored ${run.acc}%, which is not better than ${run.old}%. ${m.version} stays in use.`}</p>` : ""}
+      </section>
+      <section>
+        <h3 style="margin-bottom:10px">Version history</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th scope="col">Version</th><th scope="col">Date</th><th scope="col">Accuracy</th><th scope="col">Result</th></tr></thead>
+          <tbody>${m.history.map((h) => html`<tr class="${h.v === m.version ? "sel" : ""}"><td>${h.v}</td><td>${fmtDate(h.at)}</td><td>${h.acc}%</td><td>${h.v === m.version ? html`<span class="chip low">In use</span>` : h.deployed ? html`<span class="chip plain">Earlier version</span>` : html`<span class="chip medium">Not deployed, lower accuracy</span>`}</td></tr>`)}</tbody>
+        </table></div>
+      </section>`;
+    return portalShell("AI model", body);
+  }
+
+  async function runRetrain() {
+    if (state.busy) return;
+    state.busy = true;
+    const m = state.model;
+    state.retrain = { phase: "running", at: 0 };
+    render();
+    for (let i = 1; i <= 4; i++) { await sleep(i === 2 ? 1100 : 600); state.retrain.at = i; render(); }
+    const old = m.accuracy;
+    const acc = round1(clamp(old + rnd(-1.2, 2.4), 70, 99.5));
+    const num = parseFloat(m.version.slice(1).split("-")[0]);
+    const v = "v" + (Math.round((num + 0.1) * 10) / 10).toFixed(1);
+    const deployed = acc > old;
+    m.history.unshift({ v: deployed ? v : v + "-rc", at: iso(now()), acc, deployed });
+    if (deployed) { m.version = v; m.accuracy = acc; m.trained = iso(now()); m.newConfirmed = 0; }
+    state.retrain = { phase: "done", deployed, acc, old, v };
+    state.busy = false;
+    save(); render();
+    toast(deployed ? `Model ${v} deployed. Accuracy ${acc}%.` : `Accuracy did not improve (${acc}%), so ${m.version} stays in use.`);
+  }
+
+  function viewUsers() {
+    const body = html`
+      <div class="table-wrap"><table>
+        <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Mobile number</th><th scope="col">Language</th><th scope="col">Area</th></tr></thead>
+        <tbody>${state.users.map((u) => html`<tr><td>${u.name}</td><td>${ROLES[u.role].label}</td><td>${u.phone}</td><td>${LANG_NAME[u.lang]}</td><td>${u.area}</td></tr>`)}</tbody>
+      </table></div>
+      <form class="panel stack" data-form="user" novalidate style="max-width:560px">
+        <h3>Add a user</h3>
+        <label class="field">Name<input name="name" autocomplete="off"><span class="err" data-err="name"></span></label>
+        <label class="field">Role<select name="role">${Object.entries(ROLES).map(([k, r]) => html`<option value="${k}">${r.label}</option>`)}</select></label>
+        <label class="field">Mobile number<input name="phone" inputmode="tel" autocomplete="off" placeholder="+91 90000 00000"><span class="err" data-err="phone"></span></label>
+        <label class="field">Language<select name="lang">${LANGS.map(([k]) => html`<option value="${k}">${LANG_NAME[k]}</option>`)}</select></label>
+        <label class="field">Area<input name="area" autocomplete="off" placeholder="For example, Malur taluk"></label>
+        <button class="btn primary" type="submit">Add user</button>
+      </form>`;
+    return portalShell("Users", body);
+  }
+
+  /* =====================================================================
+   * Rendering and navigation
+   * =================================================================== */
+  const VIEWS = {
+    login: viewLogin,
+    "f-home": viewFarmerHome, "f-diagnose": viewDiagnose, "f-cases": viewFarmerCases, "f-case": viewFarmerCase, "f-advisory": viewAdvisory, "f-alerts": viewAlerts, "f-farm": viewFarm,
+    "w-diagnose": viewDiagnose, "w-traps": viewTraps, "w-followups": viewFollowups,
+    "e-pending": viewPending, "e-lab": viewLab,
+    "o-dashboard": viewDashboard, "o-forecast": viewForecast,
+    "a-model": viewModel, "a-users": viewUsers,
+  };
+  const homeOf = (role) => NAV[role][0][0];
+
+  function renderHeader() {
+    const el = $("#session");
+    if (!state.session) { el.innerHTML = ""; return; }
+    const r = ROLES[state.session.role];
+    el.innerHTML = html`<span class="who">${r.user}<small>${r.label}, ${r.client.toLowerCase()}</small></span>
+      <label class="sr-only" for="role-switch">Switch role</label>
+      <select id="role-switch" data-change="switchRole" title="Switch to another role to follow a case">
+        ${Object.entries(ROLES).map(([k, x]) => html`<option value="${k}" ${k === state.session.role ? raw("selected") : ""}>View as ${x.label.toLowerCase()}</option>`)}
+      </select>
+      <button data-act="logout">Log out</button>`.s;
+  }
+
+  function render() {
+    if (state.session && ROLE_OF_VIEW[state.view] !== state.session.role) state.view = homeOf(state.session.role);
+    if (!state.session) state.view = "login";
+    renderHeader();
+    const app = $("#app");
+    app.className = state.session && MOBILE_ROLES.includes(state.session.role) ? "app-mobile" : "";
+    const fn = VIEWS[state.view] || viewLogin;
+    app.innerHTML = fn().s;
+  }
+
+  function navigate(view, id) {
+    const [v, inlineId] = String(view).split("&");
+    state.view = v;
+    state.viewId = id || inlineId || null;
+    save();
+    render();
+    window.scrollTo(0, 0);
+    const body = $(".phone-body");
+    if (body) body.scrollTop = 0;
+    const title = $("#view-title");
+    if (title) title.focus({ preventScroll: true });
+  }
+
+  /* =====================================================================
+   * Actions
+   * =================================================================== */
+  const ACT = {
+    home() { navigate(state.session ? homeOf(state.session.role) : "login"); },
+    go(d) { navigate(d.view, d.id); },
+    logout() { state.session = null; state.loginError = ""; window.speechSynthesis && speechSynthesis.cancel(); navigate("login"); },
+    lang(d) { state.lang = d.l; save(); render(); },
+    sample(d) {
+      const role = state.session.role;
+      const prev = state.draft[role] || {};
+      state.draft[role] = { retakeOf: prev.retakeOf, farmer: prev.farmer, taluk: prev.taluk, sample: d.k };
+      save(); render();
+    },
+    diagnose() { runDiagnosis(); },
+    newDiag() { const r = state.session.role; state.diag[r] = null; render(); $("#view-title") && $("#view-title").focus(); },
+    retake() { const r = state.session.role; state.diag[r] = null; save(); render(); },
+    retakeCase(d) { state.draft.farmer = { retakeOf: d.id }; state.diag.farmer = null; navigate("f-diagnose"); },
+    speakAdvice(d) { const c = caseById(d.id); if (c) speak(advisoryText(c, state.lang), state.lang, advisoryText(c, "en")); },
+    speakAlert(d) { const a = state.alerts.find((x) => x.id === d.id); if (a) speak(alertText(a, state.lang), state.lang, alertText(a, "en")); },
+    sel(d) { state.sel[d.key] = d.id || null; save(); render(); },
+    geo() {
+      if (!navigator.geolocation) { toast("Location is not available in this browser, so the saved farm location is kept."); return; }
+      navigator.geolocation.getCurrentPosition(
+        (p) => { state.farm.lat = +p.coords.latitude.toFixed(4); state.farm.lon = +p.coords.longitude.toFixed(4); save(); const el = $("#farm-loc"); if (el) el.textContent = `${state.farm.lat.toFixed(4)}, ${state.farm.lon.toFixed(4)}`; toast("Farm location updated from this device."); },
+        () => toast("Location permission was not given, so the saved farm location is kept."),
+        { timeout: 8000 });
+    },
+    iot() {
+      const traps = Object.keys(TRAPS);
+      const trap = traps[Math.floor(Math.random() * traps.length)];
+      const pest = TRAP_PESTS[Math.floor(Math.random() * 2)];
+      const count = Math.floor(rnd(1, THRESHOLD[pest] + 5));
+      addReading(trap, pest, count, "IoT sensor");
+    },
+    forecast() { runForecast(); },
+    retrain() { runRetrain(); },
+    print() { window.print(); },
+    reset(d, el) {
+      if (el.dataset.armed !== "1") {
+        el.dataset.armed = "1";
+        el.textContent = "Click again to reset everything";
+        setTimeout(() => { if (el.isConnected) { el.dataset.armed = ""; el.textContent = "Reset demo data"; } }, 3500);
+        return;
+      }
+      state = seed();
+      save();
+      navigate("login");
+      toast("Demo data reset.");
+    },
+  };
+
+  function addReading(trap, pest, count, src) {
+    const taluk = TRAPS[trap];
+    const flagged = count >= THRESHOLD[pest];
+    state.readings.unshift({ id: state.nextReading++, trap, taluk, pest, count, src, at: iso(now()), flagged });
+    save(); render();
+    toast(flagged ? `${src} reading: ${count} at ${trap}. That is at or above the threshold of ${THRESHOLD[pest]}, so ${taluk} is flagged for the risk forecast.`
+      : `${src} reading saved: ${count} at ${trap}, below the threshold of ${THRESHOLD[pest]}.`);
+  }
+
+  async function runForecast() {
+    if (state.busy) return;
+    state.busy = true;
+    render();
+    await sleep(700);
+    for (const k of TALUK_LIST) {
+      const b = WEATHER_BASE[k];
+      state.weather[k] = { t: Math.round(clamp(b.t + rnd(-2, 2), 12, 38)), h: Math.round(clamp(b.h + rnd(-6, 6), 30, 99)), r: Math.max(0, Math.round(b.r + rnd(-5, 6))) };
+    }
+    state.lastForecast = iso(now());
+    const sent = [];
+    for (const k of TALUK_LIST) {
+      const a = assess(k);
+      if (a.level !== "high") continue;
+      const dup = state.alerts.some((x) => x.type === "risk" && x.taluk === k && x.pest === a.pest && Date.parse(x.at) > now() - 12 * 3600000);
+      if (dup) continue;
+      addAlert({ type: "risk", taluk: k, pest: a.pest, level: "high", kind: a.kind, t: a.w.t, h: a.w.h, r: a.w.r, c: a.c });
+      sent.push(`${k} (${TALUKS[k].farmers} farmers)`);
+    }
+    state.busy = false;
+    save(); render();
+    const highs = TALUK_LIST.filter((k) => assess(k).level === "high");
+    toast(sent.length ? `Forecast done. High-risk alerts sent to ${sent.join(" and ")}.`
+      : highs.length ? `Forecast done. ${highs.join(" and ")} ${highs.length > 1 ? "are" : "is"} still at high risk; farmers there were already alerted today.`
+      : "Forecast done. No taluk is at high risk today, so no alerts were sent.");
+  }
+
+  /* change handlers */
+  const CHG = {
+    loginRole(el) {
+      const r = ROLES[el.value];
+      state.loginRole = el.value;
+      const phone = field(el.form, "phone");
+      phone.value = r.phone;
+      phone.removeAttribute("aria-invalid");
+      $("#role-hint").textContent = r.desc;
+      $("#login-err").textContent = "";
+    },
+    switchRole(el) {
+      state.session.role = el.value;
+      window.speechSynthesis && speechSynthesis.cancel();
+      navigate(homeOf(el.value));
+      toast(`Now viewing as ${ROLES[el.value].label.toLowerCase()} (${ROLES[el.value].user}).`);
+    },
+    draftField(el) {
+      const role = state.session.role;
+      state.draft[role] = { ...(state.draft[role] || {}), [el.dataset.f]: el.value };
+      save();
+    },
+    farmStage(el) {
+      const st = stageFor(value(el.form, "crop"), value(el.form, "sowing"));
+      $("#stage-preview").textContent = st ? `${st.stage}, day ${st.day}` : "Check the sowing date";
+    },
+    photo(el) {
+      const file = el.files && el.files[0];
+      if (!file) return;
+      if (!/^image\//.test(file.type)) { toast("Choose a photo file, such as a JPG or PNG."); return; }
+      const role = state.session.role;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const a = analysePhoto(img);
+          const prev = state.draft[role] || {};
+          state.draft[role] = { retakeOf: prev.retakeOf, farmer: prev.farmer, taluk: prev.taluk, data: shrink(img, 480) || String(reader.result), quality: a.quality, ai: aiFromHash(a.hash) };
+          save(); render();
+        };
+        img.onerror = () => toast("This photo could not be opened. Try a JPG or PNG.");
+        img.src = String(reader.result);
+      };
+      reader.readAsDataURL(file);
+    },
+  };
+
+  /* form handlers */
+  const FORMS = {
+    login(f) {
+      const role = value(f, "role");
+      const digits = value(f, "phone").replace(/\D/g, "");
+      const user = state.users.find((u) => u.role === role && u.phone.replace(/\D/g, "").endsWith(digits.slice(-10)));
+      if (digits.length < 10) state.loginError = "Enter a 10-digit mobile number.";
+      else if (!value(f, "password")) state.loginError = "Enter your password.";
+      else if (!user) state.loginError = `No ${ROLES[role].label.toLowerCase()} account uses this number. Pick the role again to fill in its demo number.`;
+      else state.loginError = "";
+      if (state.loginError) { $("#login-err").textContent = state.loginError; field(f, "phone").setAttribute("aria-invalid", "true"); field(f, "phone").focus(); return; }
+      state.lang = value(f, "lang");
+      state.session = { role };
+      state.loginRole = role;
+      navigate(homeOf(role));
+      toast(`Logged in as ${ROLES[role].user}, ${ROLES[role].label.toLowerCase()}.`);
+    },
+    farm(f) {
+      const e = {};
+      const variety = value(f, "variety").trim();
+      const sowing = value(f, "sowing");
+      const areaText = value(f, "area").trim();
+      const area = Number(areaText);
+      if (variety.length < 2) e.variety = "Enter the variety, for example Arka Rakshak.";
+      const sd = Date.parse(sowing);
+      if (isNaN(sd)) e.sowing = "Enter the sowing date.";
+      else if (sd > now()) e.sowing = "The sowing date cannot be in the future.";
+      else if (sd < now() - 200 * DAY) e.sowing = "This date is more than 200 days ago. Enter the sowing date of the current crop.";
+      if (!areaText || !(area >= 0.1 && area <= 100)) e.area = "Enter the area in acres, from 0.1 to 100.";
+      if (showErrors(f, e)) return;
+      Object.assign(state.farm, { crop: value(f, "crop"), variety, sowing, soil: value(f, "soil"), area: String(area) });
+      save(); render();
+      const st = stageFor(state.farm.crop, state.farm.sowing);
+      toast(`Farm profile saved. Crop stage: ${st.stage}, day ${st.day}.`);
+    },
+    trap(f) {
+      const text = value(f, "count").trim();
+      const count = Number(text);
+      if (showErrors(f, { count: text === "" || !Number.isInteger(count) || count < 0 || count > 500 ? "Enter the number of insects as a whole number from 0 to 500." : "" })) return;
+      addReading(value(f, "trap"), value(f, "pest"), count, "Manual entry");
+    },
+    followup(f) {
+      const c = caseById(value(f, "id"));
+      const outcome = value(f, "outcome").trim();
+      if (showErrors(f, { outcome: outcome ? "" : "Write what you saw on the farm." })) return;
+      const solved = value(f, "solved") === "yes";
+      c.followUps.push({ at: iso(now()), outcome, solved });
+      if (solved) {
+        pushState(c, "Resolved", `Follow-up: ${outcome}. Case closed and saved for AI training`);
+        state.model.newConfirmed += 1;
+        addAlert({ type: "resolved", caseId: c.id, taluk: c.taluk });
+      } else {
+        pushState(c, "Expert Review", `Follow-up: ${outcome}. Not improved, so reopened for the expert`);
+      }
+      state.sel["w-followups"] = null;
+      save(); render();
+      toast(solved ? `Visit saved. Case ${c.id} is closed and added to the AI training data.` : `Visit saved. Case ${c.id} is back with the agri expert.`);
+    },
+    validate(f, submitter) {
+      const c = caseById(value(f, "id"));
+      const action = submitter && submitter.value ? submitter.value : "confirm";
+      const remarks = value(f, "remarks").trim();
+      const expert = ROLES.expert.user;
+      if (action === "lab") {
+        const lab = value(f, "lab");
+        c.lab = { id: "LR-" + state.nextLab++, name: lab, sent: iso(now()) };
+        pushState(c, "Lab Testing", `Sent by ${expert} to ${lab}${remarks ? `. ${remarks}` : ""}`);
+        addAlert({ type: "lab", caseId: c.id, taluk: c.taluk });
+        state.sel["e-pending"] = null;
+        save(); render();
+        toast(`Case ${c.id} sent to ${lab}. Referral ${c.lab.id}. The farmer has been told to give a sample.`);
+        return;
+      }
+      const decided = value(f, "decision") === "correct" ? value(f, "pest") : c.ai[0].p;
+      const corrected = decided !== c.ai[0].p;
+      c.pest = decided;
+      c.by = expert;
+      pushState(c, "Diagnosed", corrected ? `Corrected by ${expert} from ${pestName(c.ai[0].p)} to ${pestName(decided)}${remarks ? `. ${remarks}` : ""}` : `Confirmed by ${expert}${remarks ? `. ${remarks}` : ""}`);
+      pushState(c, "Under Treatment", "IPM advisory sent to the farmer");
+      addAlert({ type: "advisory", caseId: c.id, pest: c.pest, taluk: c.taluk });
+      state.sel["e-pending"] = null;
+      save(); render();
+      toast(`${c.id} saved as ${pestName(decided).toLowerCase()}. The farmer has been sent the advice.`);
+    },
+    labResult(f) {
+      const c = caseById(value(f, "id"));
+      const note = value(f, "note").trim() || "Result received";
+      const found = value(f, "pest");
+      c.lab.result = { pest: found, note, at: iso(now()) };
+      pushState(c, "Expert Review", `Lab result received: ${pestName(found)}. ${note}`);
+      state.sel["e-lab"] = null;
+      state.sel["e-pending"] = c.id;
+      save(); render();
+      toast(`Lab result saved. Case ${c.id} is back in your pending cases.`);
+    },
+    user(f) {
+      const name = value(f, "name").trim(), phone = value(f, "phone").trim(), role = value(f, "role");
+      if (showErrors(f, { name: name.length < 2 ? "Enter the user's name." : "", phone: phone.replace(/\D/g, "").length < 10 ? "Enter a 10-digit mobile number." : "" })) return;
+      state.users.push({ name, role, phone, lang: value(f, "lang"), area: value(f, "area").trim() || "Not set" });
+      save(); render();
+      toast(`${name} added as ${ROLES[role].label.toLowerCase()}.`);
+    },
+  };
+
+  // Form fields are read through form.elements, because names such as "id", "name" and "lang"
+  // would otherwise clash with the form element's own properties.
+  function field(f, name) { return f.elements.namedItem(name); }
+  function value(f, name) { const el = field(f, name); return el ? el.value : ""; }
+  // Shows each message next to its field (in the [data-err] span) and returns true if there are errors.
+  function showErrors(f, errors) {
+    let first = null;
+    f.querySelectorAll("[data-err]").forEach((span) => {
+      const name = span.dataset.err, msg = errors[name] || "";
+      span.textContent = msg;
+      const el = field(f, name);
+      if (el && el.setAttribute) {
+        if (msg) { el.setAttribute("aria-invalid", "true"); if (!first) first = el; } else el.removeAttribute("aria-invalid");
+      }
+    });
+    if (first) first.focus();
+    return !!first;
+  }
+
+  /* =====================================================================
+   * Event wiring
+   * =================================================================== */
+  const keyOf = (el) => [el.dataset.act, el.dataset.view, el.dataset.id, el.dataset.l, el.dataset.k, el.dataset.key].join("|");
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest("[data-act]");
+    if (!el || el.disabled) return;
+    const fn = ACT[el.dataset.act];
+    if (!fn) return;
+    e.preventDefault();
+    const key = keyOf(el);
+    fn(el.dataset, el);
+    // Keep keyboard focus on the same control after the screen is redrawn.
+    requestAnimationFrame(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const again = Array.from(document.querySelectorAll("[data-act]")).find((x) => keyOf(x) === key);
+      if (again) again.focus({ preventScroll: true });
+    });
+  });
+  document.addEventListener("change", (e) => {
+    const el = e.target.closest("[data-change]");
+    if (el && CHG[el.dataset.change]) CHG[el.dataset.change](el, e);
+  });
+  document.addEventListener("submit", (e) => {
+    const f = e.target.closest("form[data-form]");
+    if (!f || !FORMS[f.dataset.form]) return;
+    e.preventDefault();
+    FORMS[f.dataset.form](f, e.submitter || (document.activeElement && document.activeElement.form === f ? document.activeElement : null));
+  });
+  if ("speechSynthesis" in window) speechSynthesis.getVoices();
+
+  state = load();
+  render();
+})();
+</script>
+</body>
+</html>

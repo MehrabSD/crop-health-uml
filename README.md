@@ -25,6 +25,7 @@ walkthrough, plus quick answers for the viva.
 | `diagrams/png/` | PNG export of every diagram |
 | `diagrams/svg/` | SVG export of every diagram (sharp at any zoom) |
 | `docs/DIAGRAM_PLAN.md` | The plan written before drawing: what each diagram contains and why |
+| `ui/index.html` | Clickable UI prototype of the system (mobile app and web portal). Opens in any browser, with no install or internet needed (see [UI prototype](#ui-prototype)) |
 
 ## How each requirement is covered
 
@@ -42,6 +43,29 @@ walkthrough, plus quick answers for the viva.
 | Learning from field confirmations | Retrain AI Model | SD12 |
 | Crop stage, variety, soil as context | Manage Farm Profile | SD02 |
 | Role-based access | Login | SD01 |
+
+## UI prototype
+
+`ui/index.html` is a clickable prototype of the system's screens, built from the use cases and sequence
+diagrams in this repository. It is a single HTML file with no dependencies, so it works offline on any PC.
+
+**To open it:** double-click `ui/index.html`, or drag it into Chrome, Edge or Firefox. On another PC,
+download the repository (*Code → Download ZIP* on GitHub), unzip it and open the same file.
+
+Log in as any role. The demo mobile number is filled in for each role and any password works.
+
+| Role | Client | What to try | Use cases shown |
+|---|---|---|---|
+| Farmer | Mobile app | Diagnose a sample photo, read the advice in English, Kannada or Hindi, check alerts, edit the farm profile | Login, Manage Farm Profile, Diagnose Crop from Image, Get IPM Advisory, View Alerts & Advisories |
+| Extension worker | Mobile app | Diagnose a crop for a farmer, enter a trap count above the threshold, record a follow-up visit | Diagnose Crop from Image, Submit Trap & Sensor Data, Record Follow-up & Feedback |
+| Agri expert | Web portal | Confirm or correct an uncertain diagnosis, send a case to a lab and record the result | Validate Diagnosis, Refer Case to Lab |
+| Agriculture officer | Web portal | See the hotspot map and dashboard, run the daily risk forecast | View Dashboard & Hotspot Map, Forecast Pest & Disease Risk |
+| Admin | Web portal | Retrain the AI model, add a user | Retrain AI Model, Login |
+
+Use the *View as* menu at the top to switch roles and follow one case from the photo to the closed case.
+Each case shows its journey through the states of the state diagram. The AI results, weather and SMS
+alerts are simulated, everything is saved only in your browser, and *Reset demo data* on the login page
+starts again.
 
 ---
 
