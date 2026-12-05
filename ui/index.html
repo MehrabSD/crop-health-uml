@@ -307,6 +307,9 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const round1 = (v) => Math.round(v * 10) / 10;
   const $ = (s, el = document) => el.querySelector(s);
+  // Inside a sandboxed frame (for example a shared claude.ai link) printing and location are blocked,
+  // so the buttons that need them are hidden there. They show when the file is opened directly.
+  const FRAMED = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 
   // Escaping template tag: every ${value} is HTML-escaped unless it came from html`` or raw().
   class Raw { constructor(s) { this.s = s; } toString() { return this.s; } }
@@ -680,13 +683,17 @@
     } catch (e) { /* storage blocked or corrupt: start fresh */ }
     return seed();
   }
+  let storageOk = true;
   function save() {
-    try { localStorage.setItem(STORE, JSON.stringify(state)); }
+    if (!storageOk) return;
+    try { localStorage.setItem(STORE, JSON.stringify(state)); return; }
     catch (e) {
-      // Storage full: drop uploaded photos from the oldest cases, then try once more.
-      state.cases.slice().reverse().forEach((c) => { if (c.image && c.image.data) c.image = { sample: "early" }; });
-      try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e2) { /* keep working in memory */ }
+      // Storage blocked (for example in a sandboxed frame): keep working in memory only.
+      if (!(e && (e.name === "QuotaExceededError" || e.code === 22 || e.code === 1014))) { storageOk = false; return; }
     }
+    // Storage full: save everything except uploaded photos, which stay in memory for this visit.
+    try { localStorage.setItem(STORE, JSON.stringify(state, (k, v) => (k === "data" && typeof v === "string" && v.startsWith("data:") ? undefined : v))); }
+    catch (e) { /* keep working in memory */ }
   }
 
   /* =====================================================================
@@ -785,10 +792,12 @@
       voice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("en"));
       say = englishText; lang = "en-IN";
     }
-    const u = new SpeechSynthesisUtterance(say);
-    u.lang = lang; u.rate = 0.95;
-    if (voice) u.voice = voice;
-    synth.speak(u);
+    try {
+      const u = new SpeechSynthesisUtterance(say);
+      u.lang = lang; u.rate = 0.95;
+      if (voice) u.voice = voice;
+      synth.speak(u);
+    } catch (e) { toast("This browser blocked reading the text aloud."); }
   }
   function advisoryText(c, L) {
     const p = PESTS[c.pest];
@@ -1181,7 +1190,7 @@
           <div><dt>Crop stage (worked out)</dt><dd id="stage-preview">${st ? `${st.stage}, day ${st.day}` : "Check the sowing date"}</dd></div>
           <div><dt>Farm location</dt><dd id="farm-loc">${f.lat.toFixed(4)}, ${f.lon.toFixed(4)}</dd></div>
         </dl>
-        <button class="btn secondary small" type="button" data-act="geo" style="margin-top:10px">${icon("pin")}Use my current location</button>
+        ${FRAMED ? "" : html`<button class="btn secondary small" type="button" data-act="geo" style="margin-top:10px">${icon("pin")}Use my current location</button>`}
       </div>
       <button class="btn primary block" type="submit">Save farm profile</button>
     </form>`;
@@ -1393,7 +1402,7 @@
           <tbody>${state.cases.slice().sort((a, b) => Date.parse(b.created) - Date.parse(a.created)).slice(0, 8).map((c) => html`<tr><td>${c.id}</td><td>${c.farmer}</td><td>${c.crop}</td><td>${c.pest ? pestName(c.pest) : "Not known yet"}</td><td>${c.taluk}</td><td>${statusChip(c.status)}</td><td>${ago(c.created)}</td></tr>`)}</tbody>
         </table></div>
       </section>`;
-    return portalShell("Dashboard", body, html`<button class="btn secondary no-print" data-act="print">${icon("printer")}Export report</button>`);
+    return portalShell("Dashboard", body, FRAMED ? "" : html`<button class="btn secondary no-print" data-act="print">${icon("printer")}Export report</button>`);
   }
 
   function viewForecast() {
